@@ -244,23 +244,153 @@ class QGISLayerVectorViewMixin(object):
 )
 class LayerVectorView(QGISLayerVectorViewMixin, BaseVectorApiView):
     """
-    Returns a list of GeoJSON (custom) vector features from a layer.
+    Multi-mode API view for a QGIS vector layer belonging to a qdjango project.
 
-    Features can be filtered in different ways using the BaseFilterBackend implementations.
+    The behaviour is entirely determined by the ``mode_call`` path parameter.
 
-    QgsExpression filters are supported in POST only with the following JSON payload:
+    **Read modes** (GET or POST)
 
-    `expression`: the QgsExpression text
+    ``config``
+        Returns the layer field schema (similar to WFS *DescribeFeatureType*):
+        field names, types, labels, widget configuration and editing constraints.
+        Respects the active layer style when ``style`` is provided.
 
-    Optionally a form feature context can be added, allowing to use form functions
-    like `current_value(<field name>)`:
+        Example request:
 
-    `layer_id`: the qdjango Layer id (pk of the Layer instance) for the `form_data`, note that
-                this can be a different layer than the one being queried, it is the layer
-                which contains the `form_data` feature.
-    `form_data`: a GeoJSON representation of the the feature belonging to `layer_id` Layer
+        ```
+        GET /vector/api/config/qdjango/8/wa_v_qwat_armature_8f5bcdaf_4ff4_447a_9d9a_75ee67d532b8/
+        ```
 
-    Example payload to filter by expression in a form context on Layer pk=2
+        Example response (truncated):
+
+        ```json
+        {
+            "result": true,
+            "vector": {
+                "format": "GeoJSON",
+                "count": 18709,
+                "data": {
+                    "features": [
+                        {
+                            "type": "Feature",
+                            "id": "22166.0",
+                            "geometry": {
+                                "type": "Point",
+                                "coordinates": [2702858.492, 1117462.737]
+                            },
+                            "properties": {
+                                "fid": 22166.0,
+                                "gid": 1319,
+                                "id_type": "Tappo",
+                                "id_condition": "Sconosciuto",
+                                "fid_pressurezone": "Adduzione",
+                                "fid_operator": "Martegani",
+                                "narrative": "Riserva",
+                                "orientation": 82.56680442,
+                                "rotation": -15.69,
+                                "active": 1
+                            }
+                        }
+                    ]
+                },
+                "geometrytype": "Point",
+                "fields": [
+                    {"name": "fid", "type": "double", "label": "fid", "editable": true},
+                    {"name": "id_type", "type": "varchar", "label": "Type"}
+                ]
+            },
+            "featurelocks": null,
+            "constraints": {},
+            "capabilities": [
+                "add_feature",
+                "change_feature",
+                "delete_feature",
+                "change_attr_feature"
+            ]
+        }
+        ```
+
+    ``data``
+        Returns layer features as a custom GeoJSON FeatureCollection.
+        All filter backends are applied (bbox, ordering, search, expression, …).
+        Supports optional ``style`` query parameter to use a specific QGIS style.
+
+    ``featurecount``
+        Returns the feature count broken down by rule/category for the current
+        layer style. Useful to populate legend counters on the client.
+
+    ``editorformstructure``
+        Returns style-dependent layer properties used by the editing form:
+        ``editor_form_structure``, ``fields``, ``minscale``, ``maxscale`` and
+        ``scalebasedvisibility``.
+
+    ``widget`` (internal)
+        Returns unique field values for QGIS editing widgets (e.g. value-maps).
+        Requires the ``fields`` query parameter (comma-separated field names).
+
+    **Filter-token modes** (GET or POST)
+
+    ``filtertoken``
+        Manages per-session feature filters identified by an opaque token that
+        the client stores and sends back on subsequent ``data`` requests.
+        Behaviour is controlled by the ``mode`` query parameter:
+
+        * ``create_update`` *(default)* – create or extend the filter for the
+          current layer using ``fidsin`` (include) or ``fidsout`` (exclude).
+        * ``save`` – persist the current session filter under a ``name``.
+        * ``apply`` – restore a previously saved filter (by ``name`` or ``fid``).
+        * ``delete_saved`` – delete a saved filter (by ``name`` or ``fid``).
+        * ``delete`` – remove the current session filter for the layer.
+
+    **Download modes** (GET)
+
+    All download modes honour the same filter backends as ``data`` and require
+    the corresponding permission flag to be enabled on the layer model
+    (``download``, ``download_gpx``, ``download_xls``, ``download_gpkg``,
+    ``download_csv``).  When related layers are configured for download they are
+    included as additional files inside a ZIP archive.
+
+    ``shp``
+        Returns an ESRI Shapefile as a ZIP archive
+        (``Content-Type: application/x-zip-compressed``).
+
+    ``gpx``
+        Returns a GPX file (``Content-Type: application/octet-stream``), or a
+        ZIP archive when related layers are also downloaded.
+        Not available for polygon layers.
+
+    ``xls``
+        Returns an XLSX spreadsheet (``Content-Type: application/ms-excel``),
+        or a ZIP archive when related layers are also downloaded.
+
+    ``gpkg``
+        Returns a GeoPackage file
+        (``Content-Type: application/geopackage+vnd.sqlite3``), or a ZIP
+        archive when related layers are also downloaded.
+
+    ``csv``
+        Returns a CSV file with geometry as WKT in a ``WKT`` column
+        (``Content-Type: text/csv``), or a ZIP archive when related layers are
+        also downloaded.
+
+    ---
+
+    **QgsExpression filter (POST only)**
+
+    All modes that read features (``data``, download modes) support server-side
+    QGIS expression filtering via POST with the following JSON payload:
+
+    ``expression`` — the QgsExpression text.
+
+    Optionally a form-feature context can be provided to enable form functions
+    such as ``current_value(<field name>)``:
+
+    ``layer_id`` — the qdjango Layer pk for ``form_data`` (may differ from the
+    queried layer).
+
+    ``form_data`` — a GeoJSON Feature belonging to the ``layer_id`` layer.
+
+    Example — filter by expression in a form context on Layer pk=2:
 
     ```json
     {
@@ -268,7 +398,7 @@ class LayerVectorView(QGISLayerVectorViewMixin, BaseVectorApiView):
         "form_data": {
             "type": "Feature",
             "properties": {
-                "name": "GUATEMALA",
+                "name": "GUATEMALA"
             },
             "geometry": {
                 "type": "Point",
