@@ -63,6 +63,11 @@ def catalog_provider(groups=[]):
                                           ('' if port == '80' else ':' + port)
         return "{0}{1}".format(base_url, ows_url)
 
+    def _get_keywords(value):
+        if isinstance(value, str):
+            return [item.strip() for item in value.split(',') if item.strip()]
+        return list(value or [])
+
     results = []
 
     projects = get_objects_for_user(AnonymousUser(), 'view_project', Project)
@@ -78,9 +83,14 @@ def catalog_provider(groups=[]):
         visible_layers = get_objects_for_user(AnonymousUser(), 'view_layer', Layer).filter(
             **layer_filters).values_list('qgs_layer_id', flat=True)
         for layer_data in [l for l in project_data['layers'] if l['id'] in visible_layers]:
-            layer_metadata = project_data['metadata']
+            layer_metadata = dict(project_data['metadata'])
             layer_metadata.update(layer_data)
+            layer_metadata.update(layer_data.get('metadata', {}))
             layer = Layer.objects.get(qgs_layer_id=layer_data['id'], project=project)
+            project_keywords = _get_keywords(
+                project_data['metadata'].get('keywords'))
+            keywords = project_keywords + _get_keywords(
+                layer_data.get('metadata', {}).get('keywords'))
 
             try:
                 crs = layer_metadata['crs']['epsg']
@@ -158,6 +168,7 @@ def catalog_provider(groups=[]):
                 # 'source': layer_metadata['source'],
                 #'date': layer_metadata['date'],  # Maps to pycsw:Date, pycsw:Modified, pycsw:RevisionData, pycsw:CreationDate and pycsw:PublicationDate
                 'type': 'dataset',  # Maps to pycsw:Type
+                'project_keywords': ','.join(dict.fromkeys(keywords)),
                 # Maps to pycsw:BoundingBox
                 'bounding_box': bounding_box,
                 'crs': crs,  # Maps to pycsw:CRS

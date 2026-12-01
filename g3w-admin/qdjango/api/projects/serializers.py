@@ -868,6 +868,12 @@ class LayerSerializer(G3WRequestSerializer, serializers.ModelSerializer):
         if qgs_maplayer.abstract() != '':
             metadata['abstract'] = qgs_maplayer.abstract()
 
+        keywords = qgs_maplayer.keywordList()
+        metadata['keywords'] = (
+            [value.strip() for value in keywords.split(',') if value.strip()]
+            if isinstance(keywords, str) else list(keywords)
+        )
+
         return metadata
 
     def get_min_max_scale(self, instance, ret):
