@@ -869,10 +869,12 @@ class LayerSerializer(G3WRequestSerializer, serializers.ModelSerializer):
             metadata['abstract'] = qgs_maplayer.abstract()
 
         keywords = qgs_maplayer.keywordList()
-        metadata['keywords'] = (
+        keywords = (
             [value.strip() for value in keywords.split(',') if value.strip()]
             if isinstance(keywords, str) else list(keywords)
         )
+        if keywords:
+            metadata['keywords'] = keywords
 
         return metadata
 
