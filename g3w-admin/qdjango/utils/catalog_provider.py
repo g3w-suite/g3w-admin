@@ -85,7 +85,10 @@ def catalog_provider(groups=[]):
         for layer_data in [l for l in project_data['layers'] if l['id'] in visible_layers]:
             layer_metadata = dict(project_data['metadata'])
             layer_metadata.update(layer_data)
-            layer_metadata.update(layer_data.get('metadata', {}))
+            layer_metadata.update({
+                key: value for key, value in layer_data.get('metadata', {}).items()
+                if key != 'crs'
+            })
             layer = Layer.objects.get(qgs_layer_id=layer_data['id'], project=project)
             project_keywords = _get_keywords(
                 project_data['metadata'].get('keywords'))
