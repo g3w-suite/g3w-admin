@@ -860,7 +860,7 @@ async function _listenRelation1_1FieldChange({
     //if not feature is on source child layer, it means it locked or not exist on a server need to check
     // listen for relation field changes (vue watcher)
     unwatches.push(
-      Vue.$watch(
+      Vue.watch(
         () => fatherFormRelationField.value,
         async value => {
 
