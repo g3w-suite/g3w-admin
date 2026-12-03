@@ -5,6 +5,8 @@ on:
       - '**'
     paths:
       - '**/static/**'
+      - 'ci_scripts/test/dev.g3wsuite.it.py'
+      - '.github/workflows/test_deploy_static_files.yml'
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}

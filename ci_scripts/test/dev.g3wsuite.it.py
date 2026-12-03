@@ -15,6 +15,21 @@ def main():
         context = browser.new_context()
         page = context.new_page()
 
+        errors = []
+
+        def log_error(message):
+            errors.append(message)
+            print(f"Browser error: {message}", flush=True)
+
+        page.on('pageerror', lambda error: log_error(error.stack or error.message))
+        page.on('console', lambda msg: log_error(msg.text) if msg.type == 'error' else None)
+        page.on('requestfailed', lambda request: print(
+            f"Request failed: {request.method} {request.url.split('?')[0]}: {request.failure}", flush=True
+        ))
+        page.on('response', lambda response: print(
+            f"HTTP {response.status}: {response.url.split('?')[0]}", flush=True
+        ) if response.status >= 400 else None)
+
         # replace remote static files with local ones
         def handle_route(route, request):
             # Use Django-like logic: find the file in any **/static/** location
@@ -22,7 +37,7 @@ def main():
             matches = glob.glob('**/' + relative_path, recursive=True)
             if matches:
                 local_path = matches[0]  # Take the first match
-                print(f"Intercepting: {request.url}")
+                print(f"Intercepting: {request.url} -> {local_path}")
                 route.fulfill(path=local_path)
             else:
                 print(f"Not found locally: {relative_path}")
@@ -31,12 +46,9 @@ def main():
         page.route('**/static/**', handle_route)
 
         print("Going to page")
-        page.goto(SERVER_URL + '/map/expression/')
-
-        # check for JS errors
-        errors = []
-        page.on('pageerror', lambda error: errors.append(error.message))
-        page.on('console', lambda msg: errors.append(msg.text) if msg.type == 'error' else None)
+        response = page.goto(SERVER_URL + '/map/expression/')
+        if response:
+            print(f"Page response: HTTP {response.status}, {page.url.split('?')[0]}")
 
         print("Waiting for g3w")
         # Wait for g3w JS to load
