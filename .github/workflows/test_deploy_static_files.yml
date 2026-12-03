@@ -32,4 +32,6 @@ jobs:
         run: playwright install chromium
 
       - name: Run tests
-        run: python ci_scripts/test/dev.g3wsuite.it.py
+        run: |
+          python ci_scripts/test/dev.g3wsuite.it.py --self-test
+          python ci_scripts/test/dev.g3wsuite.it.py
