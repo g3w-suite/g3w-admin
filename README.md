@@ -1,4 +1,4 @@
-![G3W-Suite CI Tests](https://github.com/g3w-suite/g3w-admin/actions/workflows/test_runner.yml/badge.svg)
+![G3W-Suite CI Tests](https://github.com/g3w-suite/g3w-admin/actions/workflows/ci.yml/badge.svg)
 [![License](https://img.shields.io/badge/license-MPL%202-blue.svg?style=flat)](LICENSE)
 
 # G3W-ADMIN
@@ -16,7 +16,7 @@ Software releases follow theese main branches as described in the compatibility 
 | Branch     | Python | Django         | QGIS          | [client]     | First release | Status         |
 |------------|--------|----------------|---------------|--------------|---------------|----------------|
 | [dev]      | 3.14   | 5.2            | 4.2           | dev          | Unreleased    | ⚠️️ Unstable    |
-| [v.4.0.x]  | 3.14   | 5.2            | 4.2           | dev          | Oct 2026      | 🪲️ Bug fixing  |
+| [v.4.0.x]  | 3.14   | 5.2            | 4.2           | 4.2.0        | Dec 2026      | 🪲️ Bug fixing  |
 | [v.3.11.x] | 3.12   | 4.2            | 3.44          | 4.1.2        | Jun 2026      | 🪲️ Bug fixing  |
 | [v.3.10.x] | 3.12   | 4.2            | 3.40          | 4.0.11       | Jun 2026      | 🚨 End of Life |
 | [v.3.9.x]  | 3.12   | 4.2            | 3.34          | 3.11.0       | Jan 2025      | 🚨 End of Life |
@@ -182,8 +182,6 @@ Any additional package must be placed into the [`/g3w-admin/g3w-admin`](./g3w-ad
 
 ## Testing
 
-Automated tests are performed on both latest QGIS release and current QGIS LTR (v3.34) for any push event involving the [`dev`](https://github.com/g3w-suite/g3w-admin/tree/dev) branch.
-
 The Dockerfile and docker-compose.yml files used to perform these tests are:
 
 - [Dockerfile.deps](ci_scripts/Dockerfile.deps) + [docker-compose.yml](docker-compose.yml) → latest QGIS release
@@ -191,7 +189,7 @@ The Dockerfile and docker-compose.yml files used to perform these tests are:
 
 Execution log: [github.com/g3w-suite/g3w-admin/actions](https://github.com/g3w-suite/g3w-admin/actions)
 
-More info: [test_runner.yml](./.github/workflows/test_runner.yml) + [setup_suite.sh](./ci_scripts/setup_suite.sh)
+More info: [ci.yml](./.github/workflows/ci.yml) + [setup_suite.sh](./ci_scripts/setup_suite.sh)
 
 ---
 

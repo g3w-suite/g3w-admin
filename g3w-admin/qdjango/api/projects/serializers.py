@@ -781,10 +781,10 @@ class LayerSerializer(G3WRequestSerializer, serializers.ModelSerializer):
         ret = ['WMS']
         if instance.wfscapabilities:
             ret.append('WFS')
+        if instance.wcscapabilities:
+            ret.append('WCS')
         if instance.wmtscapabilities and instance.wmts_format:
                 ret.append('WMTS')
-
-        # TODO: add WCS if is set
 
         return ret
 
@@ -872,6 +872,14 @@ class LayerSerializer(G3WRequestSerializer, serializers.ModelSerializer):
         # add abstract
         if qgs_maplayer.abstract() != '':
             metadata['abstract'] = qgs_maplayer.abstract()
+
+        keywords = qgs_maplayer.keywordList()
+        keywords = (
+            [value.strip() for value in keywords.split(',') if value.strip()]
+            if isinstance(keywords, str) else list(keywords)
+        )
+        if keywords:
+            metadata['keywords'] = keywords
 
         return metadata
 

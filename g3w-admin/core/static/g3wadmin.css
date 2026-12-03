@@ -24641,12 +24641,14 @@ table.layers-table .layer-type-cell svg {
     max-height: 22px;
     width: auto;
 }
-table.layers-table .layer-wfs-cell {
+table.layers-table .layer-wfs-cell,
+table.layers-table .layer-wcs-cell {
     text-align: center;
     color: #cbd5e1;
     font-size: 16px;
 }
-table.layers-table .layer-wfs-cell .fa-check-circle { color: #16a34a !important; }
+table.layers-table .layer-wfs-cell .fa-check-circle,
+table.layers-table .layer-wcs-cell .fa-check-circle { color: #16a34a !important; }
 
 .layer-actions-grid {
     display: flex;
@@ -26239,15 +26241,52 @@ table.users-table > tbody > tr:first-child > td {
     outline: 0;
     box-shadow: 0 0 0 2px rgba(149, 173, 54, .2);
 }
-.users-panel .dataTables_wrapper .dataTables_paginate .paginate_button {
-    border-radius: 6px;
-    margin: 0 2px;
+.users-panel .dataTables_wrapper .dataTables_paginate ul.pagination {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    padding: 4px;
+    margin: 2px 0;
+    background: #fff;
+    border: 1px solid #eef0f3;
+    border-radius: 12px;
 }
-.users-panel .dataTables_wrapper .dataTables_paginate .paginate_button.current,
-.users-panel .dataTables_wrapper .dataTables_paginate .paginate_button.current:hover {
-    background: #95ad36 !important;
-    border-color: #95ad36 !important;
+.users-panel .dataTables_wrapper .dataTables_paginate ul.pagination > li {
+    float: none;
+    margin: 0;
+    border: 0;
+}
+.users-panel .dataTables_wrapper .dataTables_paginate ul.pagination > li > a {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 34px;
+    padding: 7px 12px;
+    color: #52606d !important;
+    background: transparent !important;
+    border: 0;
+    border-radius: 8px !important;
+    line-height: 20px;
+    text-decoration: none !important;
+}
+.users-panel .dataTables_wrapper .dataTables_paginate ul.pagination > li > a:hover,
+.users-panel .dataTables_wrapper .dataTables_paginate ul.pagination > li > a:focus-visible {
+    color: #0e7274 !important;
+    background: #e0f5f5 !important;
+}
+.users-panel .dataTables_wrapper .dataTables_paginate ul.pagination > li.active > a,
+.users-panel .dataTables_wrapper .dataTables_paginate ul.pagination > li.active > a:hover,
+.users-panel .dataTables_wrapper .dataTables_paginate ul.pagination > li.active > a:focus {
     color: #fff !important;
+    background: #0e7274 !important;
+    box-shadow: 0 4px 10px -4px rgba(20, 158, 160, .5);
+}
+.users-panel .dataTables_wrapper .dataTables_paginate ul.pagination > li.disabled > a,
+.users-panel .dataTables_wrapper .dataTables_paginate ul.pagination > li.disabled > a:hover,
+.users-panel .dataTables_wrapper .dataTables_paginate ul.pagination > li.disabled > a:focus {
+    color: #6c7a89 !important;
+    background: transparent !important;
+    opacity: .5;
 }
 
 /* Responsive: condensed view on mobile */
@@ -26327,6 +26366,19 @@ table.users-table > tbody > tr:first-child > td {
 .form-shell {
     background: transparent;
     margin-bottom: 18px;
+}
+
+/* Wizard progress (e.g. CDU config) */
+.form-shell .progress {
+    height: 8px;
+    border-radius: 999px;
+    background: #e0f5f5;
+    box-shadow: none;
+    margin-bottom: 18px;
+}
+.form-shell .progress-bar {
+    background: #0e7274;
+    border-radius: 999px;
 }
 
 /* Object summary banner (edit mode only) */
@@ -26481,6 +26533,7 @@ table.users-table > tbody > tr:first-child > td {
 /* Box body */
 .form-shell .box > .box-body {
     background: #fff;
+    color: #333;
     padding: 18px;
 }
 
@@ -26489,6 +26542,9 @@ table.users-table > tbody > tr:first-child > td {
     border-radius: 8px;
     border: 1px solid #e3e6d4;
     transition: border-color .15s ease, box-shadow .15s ease;
+}
+.form-shell .form-control.translate {
+    border: 1px dashed #006699;
 }
 .form-shell .form-control:focus {
     border-color: #95ad36;
@@ -29481,6 +29537,7 @@ div.qplotly > table > tbody > tr > td:nth-child(5) {
 .projects-cards-grid.is-list-view .project-card .pc-title {
     margin: 0 0 4px;
     font-size: 15px;
+    flex-shrink: 0;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -29488,9 +29545,13 @@ div.qplotly > table > tbody > tr > td:nth-child(5) {
 .projects-cards-grid.is-list-view .project-card .pc-meta {
     font-size: 12px;
     display: flex;
+    flex-direction: row;
     flex-wrap: wrap;
     gap: 6px 14px;
     margin: 0;
+}
+.projects-cards-grid.is-list-view .project-card .pc-meta > span:last-child {
+    flex-basis: 100%;
 }
 .projects-cards-grid.is-list-view .project-card .pc-actions {
     border-top: none;
@@ -31696,6 +31757,12 @@ form input[type="file"],
     cursor: pointer;
     max-width: 100%;
     transition: border-color .15s ease, box-shadow .15s ease;
+}
+/* crispy/bootstrap3 adds .form-control (height: 34px) to file inputs,
+   which clips the padded "Browse" pill. */
+form input[type="file"].form-control,
+.form-shell input[type="file"].form-control {
+    height: auto;
 }
 form input[type="file"]:hover,
 .form-shell input[type="file"]:hover {
