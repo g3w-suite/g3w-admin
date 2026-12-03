@@ -565,11 +565,15 @@ class CoreApiTest(CoreTestBase):
         self.assertEqual(res.status_code, 200)
 
         data = {
-            'url': 'https://g3wsuite.it',
+            'url': 'https://httpbin.org/post',
             'method': 'post',
-            'params': {
-                'search': 'pippo'
-            }
+            'headers': {
+                'Content-Type': 'application/json'
+            },
+            'params': json.dumps({
+                'nome': 'Mario',
+                'eta': 30
+            })
         }
 
         res = self.client.post(url, data=data, content_type='application/json')
