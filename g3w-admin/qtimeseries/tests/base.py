@@ -14,7 +14,10 @@ from django.test import override_settings
 from django.urls import reverse
 from qdjango.tests.base import QdjangoTestBase, CoreGroup, File, G3WSpatialRefSys, QgisProject
 from rest_framework.test import APIClient
-from .test_utils import CURRENT_PATH, QGS_FILE_RASTER, TEST_BASE_PATH, QGS_FILE_RASTER_2
+from .test_utils import (
+    CURRENT_PATH, QGS_FILE_RASTER, QGS_FILE_RASTER_2,
+    QGS_FILE_START_END_FIELDS, TEST_BASE_PATH
+)
 
 
 DATASOURCE_PATH = '{}{}geodata'.format(CURRENT_PATH, TEST_BASE_PATH)
@@ -60,6 +63,15 @@ class QTimeSeriesBaseTest(QdjangoTestBase):
         self.project_raster_2 = QgisProject(qgis_project_file)
         self.project_raster_2.group = self.project_group
         self.project_raster_2.save()
+        qgis_project_file.close()
+
+        qgis_project_file = File(open('{}{}{}'.format(
+            CURRENT_PATH, TEST_BASE_PATH, QGS_FILE_START_END_FIELDS), 'r',
+            encoding='utf-8'))
+        qgis_project_file.name = qgis_project_file.name.split('/')[-1]
+        self.project_start_end_fields = QgisProject(qgis_project_file)
+        self.project_start_end_fields.group = self.project_group
+        self.project_start_end_fields.save()
         qgis_project_file.close()
 
     def tearDown(self):

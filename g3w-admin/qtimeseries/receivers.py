@@ -97,13 +97,22 @@ def add_qtimeseries(sender, **kwargs):
         qgs_maplayer = get_qgis_layer(kwargs['layer'])
         data['values']['qtimeseries'] = json.loads(kwargs['layer'].temporal_properties)
 
-        if data['values']['qtimeseries'] and data['values']['qtimeseries']['mode'] == 'FeatureDateTimeInstantFromField':
+        if data['values']['qtimeseries'] and data['values']['qtimeseries']['mode'] in (
+                'FeatureDateTimeInstantFromField',
+                'FeatureDateTimeStartAndEndFromFields'):
 
             # Add start_date end end_date:
-            findex = qgs_maplayer.dataProvider().fieldNameIndex(data['values']['qtimeseries']['field'])
+            if data['values']['qtimeseries']['mode'] == 'FeatureDateTimeInstantFromField':
+                start_field = end_field = data['values']['qtimeseries']['field']
+            else:
+                start_field = data['values']['qtimeseries']['start_field']
+                end_field = data['values']['qtimeseries']['end_field']
 
-            data['values']['qtimeseries']['start_date'] = qgs_maplayer.minimumValue(findex)
-            data['values']['qtimeseries']['end_date'] = qgs_maplayer.maximumValue(findex)
+            provider = qgs_maplayer.dataProvider()
+            data['values']['qtimeseries']['start_date'] = qgs_maplayer.minimumValue(
+                provider.fieldNameIndex(start_field))
+            data['values']['qtimeseries']['end_date'] = qgs_maplayer.maximumValue(
+                provider.fieldNameIndex(end_field))
             if isinstance(data['values']['qtimeseries']['start_date'], QDate) or isinstance(data['values']['qtimeseries']['start_date'],
                                                                                  QDateTime):
                 isdate = isinstance(data['values']['qtimeseries']['start_date'], QDate)

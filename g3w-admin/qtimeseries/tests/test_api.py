@@ -18,6 +18,20 @@ import datetime
 
 class QTimeSeriesAPITestAPI(QTimeSeriesBaseTest):
 
+    def test_start_and_end_fields_dates(self):
+        response = self._testApiCall(
+            'group-project-map-config',
+            args=[self.project_group.slug, 'qdjango',
+                  self.project_start_end_fields.instance.pk]
+        )
+        qtimeseries = json.loads(response.content)['layers'][0]['qtimeseries']
+
+        self.assertEqual(qtimeseries['mode'], 'FeatureDateTimeStartAndEndFromFields')
+        self.assertEqual(qtimeseries['start_field'], 'start_time')
+        self.assertEqual(qtimeseries['end_field'], 'end_time')
+        self.assertEqual(qtimeseries['start_date'], '2020-01-01T00:00:00')
+        self.assertEqual(qtimeseries['end_date'], '2026-05-31T23:59:59')
+
     def test_initconfig_plugin_start(self):
         """Test data added to API client config"""
 
