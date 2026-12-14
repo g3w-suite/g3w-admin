@@ -108,9 +108,9 @@ def add_qtimeseries(sender, **kwargs):
                 start_field = data['values']['qtimeseries']['start_field']
                 end_field = data['values']['qtimeseries']['end_field']
 
-            provider = qgs_maplayer.dataProvider()
+            fields = qgs_maplayer.fields()
             data['values']['qtimeseries']['start_date'] = qgs_maplayer.minimumValue(
-                provider.fieldNameIndex(start_field))
+                fields.indexFromName(start_field))
             data['values']['qtimeseries']['end_date'] = qgs_maplayer.maximumValue(
                 provider.fieldNameIndex(end_field))
             bounds = (
