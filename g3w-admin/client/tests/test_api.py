@@ -821,8 +821,11 @@ class ClientApiTest(CoreTestBase):
                                      [self.extent_group.slug, 'qdjango', self.project_extent310_2.instance.pk])
         resp = json.loads(response.content)
 
-        self.assertEqual([int(i) for i in resp['extent']],
-                         [166021, 0, 534994, 9329005])
+        self.assertFalse(self.project_extent310_2.instance.max_extent)
+        crs_response = self.client.get(reverse('core-crs-api', args=[32633]))
+        self.assertEqual(crs_response.status_code, 200)
+        self.assertEqual(resp['extent'], crs_response.json()['data']['extent'])
+        self.assertEqual(resp['initextent'], resp['extent'])
 
         self.assertEqual(resp['toc_tab_default'], 'legend')
 
