@@ -62,7 +62,7 @@ from .base import (
     QGS328_RELATION_REFERENCE,
     QGS340_THEME_FILE
 )
-from qgis.core import QgsCoordinateReferenceSystem, QgsFeatureRequest, QgsRasterLayer, QgsVectorLayer
+from qgis.core import QgsCoordinateReferenceSystem, QgsFeatureRequest, QgsProject, QgsRasterLayer, QgsVectorLayer
 from qgis.PyQt.QtCore import QTemporaryDir
 from qgis.server import QgsServerProjectUtils
 import time
@@ -331,6 +331,40 @@ class TestExpressionRules(BaseConstraintsApiTests, QdjangoTestBase):
 
 class TestQdjangoProjectsAPI(QdjangoTestBase):
     """ Test qdjango project API """
+
+    def test_project_srid_covers_projection_types(self):
+        esri_ref = G3WSpatialRefSys.objects.filter(auth_id='ESRI:104016').first()
+        if esri_ref is None:
+            esri_ref = G3WSpatialRefSys.objects.create(
+                srid=520002044,
+                auth_name='ESRI',
+                auth_srid=104016,
+                auth_id='ESRI:104016',
+                srtext='',
+                proj4text=''
+            )
+
+        cases = (
+            ('EPSG:4326', 4326),
+            ('EPSG:32633', 32633),
+            ('ESRI:104016', esri_ref.srid),
+        )
+        with TemporaryDirectory() as project_dir:
+            for authid, expected_srid in cases:
+                with self.subTest(authid=authid):
+                    crs = QgsCoordinateReferenceSystem(authid)
+                    self.assertTrue(crs.isValid())
+                    qgs_project = QgsProject()
+                    qgs_project.setCrs(crs)
+                    project_path = os.path.join(
+                        project_dir, authid.replace(':', '_') + '.qgs'
+                    )
+                    self.assertTrue(qgs_project.write(project_path))
+
+                    with open(project_path) as project_file:
+                        project = QgisProject(File(project_file))
+
+                    self.assertEqual(project.srid, crs.postgisSrid() or expected_srid)
 
     def test_project_srid_falls_back_to_registered_crs_authid(self):
         spatial_ref, _ = G3WSpatialRefSys.objects.get_or_create(
