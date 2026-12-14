@@ -51,7 +51,7 @@ export default ({
   template: /* html */`
 
     <section>
-      <form v-disabled="0 !== this.status">
+      <form id = "qtimeseries-panel-form" v-disabled="0 !== this.status">
 
         <label id = "qtimeseries-layer-label" style = "display: block">Layer</label>
 
@@ -675,5 +675,11 @@ fieldset:disabled #qtimeseries-range::-moz-range-thumb { opacity: 0; }
 .qtimeseries-buttons > .sidebar-button {
   margin: 2px;
 }
+
+#qtimeseries-panel-form .triangle,
+#qtimeseries-panel-form .fa-calendar-alt {
+  color: #000;
+}
+
 </style>`,
 );
