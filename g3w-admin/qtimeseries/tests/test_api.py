@@ -14,9 +14,33 @@ from django.urls import reverse
 from .base import QTimeSeriesBaseTest
 import json
 import datetime
+from types import SimpleNamespace
+from unittest.mock import Mock, patch
+
+from qgis.PyQt.QtCore import QDate
+
+from qtimeseries.receivers import add_qtimeseries
 
 
 class QTimeSeriesAPITestAPI(QTimeSeriesBaseTest):
+
+    @patch('qtimeseries.receivers.get_qgis_layer')
+    def test_start_and_end_fields_require_both_dates(self, get_qgis_layer):
+        for start_date, end_date in ((QDate(2020, 1, 1), None), (None, QDate(2020, 12, 31))):
+            with self.subTest(start_date=start_date, end_date=end_date):
+                qgs_layer = Mock()
+                qgs_layer.minimumValue.return_value = start_date
+                qgs_layer.maximumValue.return_value = end_date
+                get_qgis_layer.return_value = qgs_layer
+                layer = SimpleNamespace(temporal_properties=json.dumps({
+                    'mode': 'FeatureDateTimeStartAndEndFromFields',
+                    'start_field': 'start_time',
+                    'end_field': 'end_time',
+                }))
+
+                result = add_qtimeseries(None, layer=layer)
+
+                self.assertNotIn('qtimeseries', result['values'])
 
     def test_start_and_end_fields_dates(self):
         response = self._testApiCall(
