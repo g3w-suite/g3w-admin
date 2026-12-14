@@ -361,10 +361,15 @@ class TestQdjangoProjectsAPI(QdjangoTestBase):
                     )
                     self.assertTrue(qgs_project.write(project_path))
 
-                    with open(project_path) as project_file:
-                        project = QgisProject(File(project_file))
+                    loaded_project = QgsProject()
+                    self.assertTrue(loaded_project.read(project_path))
+                    project = Mock()
+                    project.qgs_project = loaded_project
 
-                    self.assertEqual(project.srid, crs.postgisSrid() or expected_srid)
+                    self.assertEqual(
+                        QgisProject._getDataSrid(project),
+                        crs.postgisSrid() or expected_srid
+                    )
 
     def test_project_srid_falls_back_to_registered_crs_authid(self):
         spatial_ref, _ = G3WSpatialRefSys.objects.get_or_create(
