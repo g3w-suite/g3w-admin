@@ -655,7 +655,7 @@ class QgisProjectLayer(XmlData):
         qfields = self.qgs_layer.fields()
         qattrcolumns = self.qgs_layer.attributeTableConfig().columns()
         for ac in qattrcolumns:
-            fidx = qfields.indexFromName(ac.name)
+            fidx = qfields.lookupField(ac.name)
             if fidx != -1:
                 f = qfields.field(fidx)
                 type_name = qvariant_type_name(f.type())
