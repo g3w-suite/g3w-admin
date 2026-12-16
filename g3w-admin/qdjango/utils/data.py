@@ -1005,13 +1005,13 @@ class QgisProjectLayer(XmlData):
             #         ],
             #     }
 
-            # elif tp.mode == QgsVectorLayerTemporalProperties.ModeFeatureDateTimeStartAndEndFromFields:
-            #     toret = {
-            #         'mode': 'FeatureDateTimeStartAndEndFromFields',
-            #         'start_field': tp.startField(),
-            #         'end_field': tp.endField(),
-            #
-            #     }
+            elif isinstance(tp.mode(), Qgis.VectorTemporalMode) and \
+                    tp.mode() == Qgis.VectorTemporalMode.FeatureDateTimeStartAndEndFromFields:
+                toret = {
+                    'mode': 'FeatureDateTimeStartAndEndFromFields',
+                    'start_field': tp.startField(),
+                    'end_field': tp.endField(),
+                }
             # elif tp.mode == QgsVectorLayerTemporalProperties.ModeFeatureDateTimeStartAndDurationFromFields:
             #     toret = {
             #         'mode': 'FeatureDateTimeStartAndDurationFromFields',
