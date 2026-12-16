@@ -55,4 +55,4 @@ django-huey-monitor==0.10.1
 # --------------------------------------------------
 g3w-admin-filemanager==0.0.1
 g3w-admin-qplotly==0.0.2
-g3w-admin-qtimeseries==0.0.1
+g3w-admin-qtimeseries==0.0.2
