@@ -14,9 +14,47 @@ from django.urls import reverse
 from .base import QTimeSeriesBaseTest
 import json
 import datetime
+from types import SimpleNamespace
+from unittest.mock import Mock, patch
+
+from qgis.PyQt.QtCore import QDate
+
+from qtimeseries.receivers import add_qtimeseries
 
 
 class QTimeSeriesAPITestAPI(QTimeSeriesBaseTest):
+
+    @patch('qtimeseries.receivers.get_qgis_layer')
+    def test_start_and_end_fields_require_both_dates(self, get_qgis_layer):
+        for start_date, end_date in ((QDate(2020, 1, 1), None), (None, QDate(2020, 12, 31))):
+            with self.subTest(start_date=start_date, end_date=end_date):
+                qgs_layer = Mock()
+                qgs_layer.minimumValue.return_value = start_date
+                qgs_layer.maximumValue.return_value = end_date
+                get_qgis_layer.return_value = qgs_layer
+                layer = SimpleNamespace(temporal_properties=json.dumps({
+                    'mode': 'FeatureDateTimeStartAndEndFromFields',
+                    'start_field': 'start_time',
+                    'end_field': 'end_time',
+                }))
+
+                result = add_qtimeseries(None, layer=layer)
+
+                self.assertNotIn('qtimeseries', result['values'])
+
+    def test_start_and_end_fields_dates(self):
+        response = self._testApiCall(
+            'group-project-map-config',
+            args=[self.project_group.slug, 'qdjango',
+                  self.project_start_end_fields.instance.pk]
+        )
+        qtimeseries = json.loads(response.content)['layers'][0]['qtimeseries']
+
+        self.assertEqual(qtimeseries['mode'], 'FeatureDateTimeStartAndEndFromFields')
+        self.assertEqual(qtimeseries['start_field'], 'start_time')
+        self.assertEqual(qtimeseries['end_field'], 'end_time')
+        self.assertEqual(qtimeseries['start_date'], '2020-01-01T00:00:00')
+        self.assertEqual(qtimeseries['end_date'], '2026-05-31T23:59:59')
 
     def test_initconfig_plugin_start(self):
         """Test data added to API client config"""
