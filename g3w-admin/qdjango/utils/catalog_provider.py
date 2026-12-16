@@ -120,7 +120,10 @@ def catalog_provider(groups=[]):
                             and not geom_from_layer.isNull()
                             and not geom_from_layer.isEmpty()):
                         geometry = geom_from_layer
-                        from_srid = QgsCoordinateReferenceSystem(f'POSTGIS:{layer.srid}')
+                        authid = layer_metadata['crs'].get('authid')
+                        from_srid = QgsCoordinateReferenceSystem(authid) if authid else QgsCoordinateReferenceSystem()
+                        if not from_srid.isValid():
+                            from_srid = QgsCoordinateReferenceSystem(f'POSTGIS:{layer.srid}')
 
                 if geometry is None:
                     # Fallback: build from serializer bbox dict

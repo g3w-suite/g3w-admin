@@ -14,7 +14,7 @@ import os
 import json
 from django.conf import settings
 from django.urls import reverse
-from django.test import override_settings
+from django.test import SimpleTestCase, override_settings
 from django.core.files import File
 from django.core.cache import cache
 from guardian.shortcuts import remove_perm, assign_perm, get_anonymous_user
@@ -40,6 +40,30 @@ QGS310_FILE_1 = 'edit-widget_g3w-suite-project-test.qgs'
 QGS310_FILE_2 = 'init_extent_max_extent test_qgis310.qgs'
 QGS310_FILE_3 = 'gruppo-1_custom_layer_order_qgis316.qgs'
 QGS310_FILE_4 = 'gruppo-1_empty_vector_layer316.qgs'
+
+
+class BaseLayerGridTest(SimpleTestCase):
+    def test_tms_cache_grid_is_only_added_for_internal_custom_crs(self):
+        cases = (
+            ('/caching/api/qdjango30/{z}/{x}/{y}.png', 'ESRI:102100', True),
+            ('/caching/api/qdjango30/{z}/{x}/{y}.png', 'EPSG:32633', True),
+            ('https://example.com/caching/api/qdjango30/{z}/{x}/{y}.png', 'ESRI:102100', False),
+            ('https://example.com/tiles/{z}/{x}/{y}.png', 'ESRI:102100', False),
+            ('/caching/api/qdjango30/{z}/{x}/{y}.png', 'EPSG:3857', False),
+        )
+        for url, authid, has_grid in cases:
+            with self.subTest(url=url, authid=authid):
+                baselayer = BaseLayer(name='tms', title='TMS', property=str({
+                    'crs': {'authid': authid, 'epsg': None},
+                    'servertype': 'TMS',
+                    'url': url,
+                }))
+                data = BaseLayerSerializer(baselayer).data
+                self.assertEqual('cache_grid_extent' in data, has_grid)
+                if has_grid:
+                    self.assertEqual(data['cache_grid_extent'], [0, 0, 8388608, 8388608])
+                    self.assertNotEqual(data['crs']['extent'], data['cache_grid_extent'])
+
 
 @override_settings(MEDIA_ROOT=PROJECTS_PATH)
 @override_settings(DATASOURCE_PATH=DATASOURCE_PATH)

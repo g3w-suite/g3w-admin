@@ -64,6 +64,14 @@ class BaseLayerSerializer(serializers.ModelSerializer):
             authid = crs_data.get('authid')
             if not authid and crs_data.get('epsg') is not None:
                 authid = f"EPSG:{crs_data['epsg']}"
+            if (
+                ret.get('servertype') == 'TMS'
+                and isinstance(ret.get('url'), str)
+                and ret['url'].startswith('/caching/api/')
+                and authid
+                and authid not in {'EPSG:3857', 'EPSG:900913', 'EPSG:4326', 'EPSG:4269'}
+            ):
+                ret['cache_grid_extent'] = [0, 0, 8388608, 8388608]
             if authid:
                 crs = QgsCoordinateReferenceSystem(authid)
                 if not crs.isValid():

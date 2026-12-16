@@ -770,6 +770,10 @@ class CoreApiTest(CoreTestBase):
         for c in to_compare:
             self.assertAlmostEqual(jres['data']['extent'][c[0]],  c[1], 4)
 
+        for params in ({}, {'authid': 'INVALID:CRS'}):
+            res = self.client.get(reverse('core-crs-authid-api'), params)
+            self.assertEqual(res.status_code, 400)
+
     def test_short_url_api_rest(self):
         """ Test short url api rest """
 

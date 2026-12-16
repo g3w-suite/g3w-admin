@@ -6,6 +6,7 @@ from django.shortcuts import redirect
 from django.utils.translation import gettext_lazy as _
 
 from rest_framework import status
+from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 from owslib.wms import WebMapService
 from weasyprint import HTML as WeasyHTML
@@ -359,10 +360,10 @@ class CRSInfoAPIView(G3WAPIView):
             authid = f"EPSG:{kwargs['epsg']}"
             crs = QgsCoordinateReferenceSystem(authid)
         else:
-            raise APIException('A CRS authid is required.')
+            raise ValidationError({'authid': 'A CRS authid is required.'})
 
         if not crs.isValid():
-            raise APIException(f"CRS '{authid}' is not valid or available in QGIS.")
+            raise ValidationError({'authid': f"CRS '{authid}' is not valid or available in QGIS."})
 
         proj4 = get_crs_proj4(crs)
         extent = get_crs_bbox(crs)
