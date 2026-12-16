@@ -205,7 +205,8 @@ class QdjangoAsGeoTiffAPIview(G3WAPIView):
             out.SetGeoTransform(geotransform)
 
             srs = osr.SpatialReference()
-            srs.ImportFromEPSG(project.group.srid.srid)
+            if srs.SetFromUserInput(project.group.srid.authid) != 0:
+                raise ValueError(f"Unable to resolve CRS '{project.group.srid.authid}'")
             out.SetProjection(srs.ExportToWkt())
 
             for n in range(1, src.RasterCount + 1):

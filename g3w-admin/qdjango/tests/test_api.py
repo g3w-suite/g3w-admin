@@ -17,6 +17,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from tempfile import TemporaryDirectory
 from threading import Thread
 from urllib.parse import parse_qs, urlsplit
+from unittest.mock import Mock
 
 from django.conf import settings
 from django.http import SimpleCookie
@@ -44,6 +45,7 @@ from qdjango.models import SessionTokenFilter, SessionTokenFilterLayer, FilterLa
 from usersmanage.models import Group as UserGroup
 from core.tests.base import CoreTestBase
 from core.utils.qgisapi import get_qgs_project, get_qgis_layer
+from core.utils.geo import get_crs_bbox, get_crs_epsg, get_crs_proj4, get_crs_srid
 
 from .base import (
     QdjangoTestBase,
@@ -60,7 +62,7 @@ from .base import (
     QGS328_RELATION_REFERENCE,
     QGS340_THEME_FILE
 )
-from qgis.core import QgsFeatureRequest, QgsRasterLayer, QgsVectorLayer
+from qgis.core import QgsCoordinateReferenceSystem, QgsFeatureRequest, QgsProject, QgsRasterLayer, QgsVectorLayer
 from qgis.PyQt.QtCore import QTemporaryDir
 from qgis.server import QgsServerProjectUtils
 import time
@@ -330,6 +332,74 @@ class TestExpressionRules(BaseConstraintsApiTests, QdjangoTestBase):
 class TestQdjangoProjectsAPI(QdjangoTestBase):
     """ Test qdjango project API """
 
+    def test_project_srid_covers_projection_types(self):
+        esri_ref = G3WSpatialRefSys.objects.filter(auth_id='ESRI:104016').first()
+        if esri_ref is None:
+            esri_ref = G3WSpatialRefSys.objects.create(
+                srid=520002044,
+                auth_name='ESRI',
+                auth_srid=104016,
+                auth_id='ESRI:104016',
+                srtext='',
+                proj4text=''
+            )
+
+        cases = (
+            ('EPSG:4326', 4326),
+            ('EPSG:32633', 32633),
+            ('ESRI:104016', esri_ref.srid),
+        )
+        with TemporaryDirectory() as project_dir:
+            for authid, expected_srid in cases:
+                with self.subTest(authid=authid):
+                    crs = QgsCoordinateReferenceSystem(authid)
+                    self.assertTrue(crs.isValid())
+                    qgs_project = QgsProject()
+                    qgs_project.setCrs(crs)
+                    project_path = os.path.join(
+                        project_dir, authid.replace(':', '_') + '.qgs'
+                    )
+                    self.assertTrue(qgs_project.write(project_path))
+
+                    loaded_project = QgsProject()
+                    self.assertTrue(loaded_project.read(project_path))
+                    project = Mock()
+                    project.qgs_project = loaded_project
+
+                    self.assertEqual(
+                        QgisProject._getDataSrid(project),
+                        crs.postgisSrid() or expected_srid
+                    )
+
+    def test_project_srid_falls_back_to_registered_crs_authid(self):
+        spatial_ref, _ = G3WSpatialRefSys.objects.get_or_create(
+            srid=520002044,
+            defaults={
+                'auth_name': 'ESRI',
+                'auth_srid': 104016,
+                'auth_id': None,
+                'srtext': '',
+                'proj4text': ''
+            }
+        )
+        spatial_ref.auth_name = 'ESRI'
+        spatial_ref.auth_srid = 104016
+        spatial_ref.auth_id = None
+        spatial_ref.save(update_fields=['auth_name', 'auth_srid', 'auth_id'])
+        crs = Mock()
+        crs.postgisSrid.return_value = 0
+        crs.authid.return_value = 'ESRI:104016'
+
+        self.assertEqual(get_crs_srid(crs), spatial_ref.srid)
+
+    def test_project_srid_falls_back_to_project_xml(self):
+        project = Mock()
+        project.qgs_project.crs.return_value.postgisSrid.return_value = 0
+        project.qgs_project.crs.return_value.authid.return_value = ''
+        project.qgisProjectTree.xpath.return_value = '520002044'
+
+        self.assertEqual(QgisProject._getDataSrid(project), 520002044)
+
 
     def setUp(self):
 
@@ -537,6 +607,16 @@ class TestQdjangoProjectsAPI(QdjangoTestBase):
         self.assertTrue('NAME' in metas)
         self.assertFalse('CAPITAL' in metas)
 
+    def test_layer_crs_proj4_includes_crs_type(self):
+        response = self._testApiCall(
+            'group-project-map-config', [self.project322.instance.group.slug, 'qdjango', self.project322.instance.pk])
+        layers = json.loads(response.content)['layers']
+        layer_crss = [layer['crs'] for layer in layers if isinstance(layer.get('crs'), dict)]
+
+        self.assertTrue(layer_crss)
+        for crs in layer_crss:
+            self.assertIn('+type=crs', crs['proj4'])
+
     def test_bookmarks_project(self):
         """
         Test project bookmarks into /api/config API REST
@@ -547,6 +627,16 @@ class TestQdjangoProjectsAPI(QdjangoTestBase):
 
         resp = json.loads(response.content)
 
+        bookmark_crs = QgsCoordinateReferenceSystem('EPSG:3003')
+        expected_crs = {
+            "authid": bookmark_crs.authid(),
+            "epsg": get_crs_epsg(bookmark_crs),
+            "proj4": get_crs_proj4(bookmark_crs),
+            "geographic": bookmark_crs.isGeographic(),
+            "axisinverted": bookmark_crs.hasAxisInverted(),
+            "extent": get_crs_bbox(bookmark_crs)
+        }
+
         self.assertEqual(resp['bookmarks'], [
    {
       "name":"Gbook1",
@@ -555,9 +645,7 @@ class TestQdjangoProjectsAPI(QdjangoTestBase):
          {
             "id":"{dfe1c3a0-1ed8-4042-943c-0f820f10429a}",
             "name":"Book1",
-            "crs":{
-               "epsg":3003
-            },
+            "crs": expected_crs,
             "extent":[
                1727644.7707,
                4856430.948,
@@ -568,9 +656,7 @@ class TestQdjangoProjectsAPI(QdjangoTestBase):
          {
             "id":"{49513492-609b-41e1-87c5-e99b13d359a5}",
             "name":"Book3",
-            "crs":{
-               "epsg":3003
-            },
+            "crs": expected_crs,
             "extent":[
                1718435.4312,
                4847184.3237,
@@ -587,9 +673,7 @@ class TestQdjangoProjectsAPI(QdjangoTestBase):
          {
             "id":"{46764496-faa9-4d9f-bfef-594c097ab6f6}",
             "name":"Book4",
-            "crs":{
-               "epsg":3003
-            },
+            "crs": expected_crs,
             "extent":[
                1718435.4312,
                4847184.3237,
@@ -602,9 +686,7 @@ class TestQdjangoProjectsAPI(QdjangoTestBase):
    {
       "id":"{4f63af2b-cbb0-4673-a319-f05f9939b89e}",
       "name":"Book2",
-      "crs":{
-         "epsg":3003
-      },
+      "crs": expected_crs,
       "extent":[
          1727178.711,
          4859059.5247,
