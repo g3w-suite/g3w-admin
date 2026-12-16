@@ -87,6 +87,8 @@ class GroupSerializer(serializers.ModelSerializer):
     Map group serializer for portal
     """
 
+    crs_authid = serializers.CharField(source='srid.authid', read_only=True)
+
     def to_representation(self, instance):
 
         feature = super(GroupSerializer, self).to_representation(instance)
@@ -111,6 +113,7 @@ class GroupSerializer(serializers.ModelSerializer):
             'title',
             'description',
             'srid',
+            'crs_authid',
             'header_logo_link',
             'header_logo_img'
         )

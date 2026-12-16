@@ -606,28 +606,17 @@ const vueComp = ({
         e.stopPropagation();
         GUI.disableSideBar(true);
         this.downloading = true;
-        if (['jpg', 'png', 'svg'].includes(this.format)) {
-          await new Promise((resolve, reject) => {
-            const img = new Image();
-            img.onload = async () => {
-              const canvas  = document.createElement('canvas');
-              canvas.height = img.naturalHeight;
-              canvas.width  = img.naturalWidth;
-              canvas.getContext('2d').drawImage(img, 0, 0);
-              saveBlob(await (await fetch(canvas.toDataURL(`image/${this.format}`))).blob(), g3w.state.project.getName());
-              this.$refs.dialog.close();
-              resolve();
-            };
-            img.onerror = reject;
-            img.src     = this.url;
-          });
-          setTimeout(() => {
-            GUI.disableSideBar(false);
-            this.downloading = false;
-          });
+        const response = await fetch(this.url);
+        if (!response.ok) {
+          throw new Error(response.statusText);
         }
+        saveBlob(await response.blob(), `${g3w.state.project.getName()}.${this.format}`);
+        this.$refs.dialog.close();
       } catch(e) {
         console.warn(e);
+      } finally {
+        GUI.disableSideBar(false);
+        this.downloading = false;
       }
     },
 

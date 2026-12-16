@@ -34,6 +34,7 @@ from qgis.PyQt.QtCore import Qt
 from qgis.core import QgsMasterLayoutInterface, QgsLayoutItemMap, QgsLayout
 
 from core.utils.data import XmlData, isXML
+from core.utils.geo import get_crs_srid
 from core.utils.qgisapi import count_qgis_features, qvariant_type_name
 from qdjango.models import Project, buildLayerTreeNodeObject
 from qdjango.signals import (
@@ -473,7 +474,7 @@ class QgisProjectLayer(XmlData):
         :return: ESPG srid code
         :rtype: int, None
         """
-        return self.qgs_layer.crs().postgisSrid()
+        return get_crs_srid(self.qgs_layer.crs())
 
     def _getDataVectorjoins(self):
         """
@@ -655,7 +656,7 @@ class QgisProjectLayer(XmlData):
         qfields = self.qgs_layer.fields()
         qattrcolumns = self.qgs_layer.attributeTableConfig().columns()
         for ac in qattrcolumns:
-            fidx = qfields.indexFromName(ac.name)
+            fidx = qfields.lookupField(ac.name)
             if fidx != -1:
                 f = qfields.field(fidx)
                 type_name = qvariant_type_name(f.type())
@@ -1004,13 +1005,13 @@ class QgisProjectLayer(XmlData):
             #         ],
             #     }
 
-            # elif tp.mode == QgsVectorLayerTemporalProperties.ModeFeatureDateTimeStartAndEndFromFields:
-            #     toret = {
-            #         'mode': 'FeatureDateTimeStartAndEndFromFields',
-            #         'start_field': tp.startField(),
-            #         'end_field': tp.endField(),
-            #
-            #     }
+            elif isinstance(tp.mode(), Qgis.VectorTemporalMode) and \
+                    tp.mode() == Qgis.VectorTemporalMode.FeatureDateTimeStartAndEndFromFields:
+                toret = {
+                    'mode': 'FeatureDateTimeStartAndEndFromFields',
+                    'start_field': tp.startField(),
+                    'end_field': tp.endField(),
+                }
             # elif tp.mode == QgsVectorLayerTemporalProperties.ModeFeatureDateTimeStartAndDurationFromFields:
             #     toret = {
             #         'mode': 'FeatureDateTimeStartAndDurationFromFields',
@@ -1356,7 +1357,16 @@ class QgisProject(XmlData):
         :return: Map SRID
         :rtype: int
         """
-        return self.qgs_project.crs().postgisSrid()
+        srid = get_crs_srid(self.qgs_project.crs())
+        if srid:
+            return srid
+
+        try:
+            return int(self.qgisProjectTree.xpath(
+                'string(/qgis/projectCrs/spatialrefsys/srid)'
+            ))
+        except (TypeError, ValueError):
+            return srid
 
     def _getDataUnits(self):
         """
