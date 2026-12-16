@@ -1,4 +1,4 @@
-Django==5.2.18
+Django==5.2.20
 django-formtools==2.7
 django-crispy-forms==2.7
 crispy-bootstrap3==2024.1
