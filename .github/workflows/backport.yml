@@ -7,7 +7,7 @@ on:
 
 jobs:
   backport:
-    uses: g3w-suite/.github/.github/workflows/backport.yml@e7532a9e68994dad661e41e0e27fd4cb4bd12947
+    uses: g3w-suite/.github/.github/workflows/backport.yml@main
     permissions:
       contents: write
       issues: write
