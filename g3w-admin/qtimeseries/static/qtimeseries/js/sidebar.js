@@ -676,6 +676,7 @@ fieldset:disabled #qtimeseries-range::-moz-range-thumb { opacity: 0; }
   margin: 2px;
 }
 
+#g3w-timeseries-select-unit,
 #qtimeseries-panel-form .triangle,
 #qtimeseries-panel-form .fa-calendar-alt {
   color: #000;
