@@ -17,12 +17,36 @@ import datetime
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
-from qgis.PyQt.QtCore import QDate
+from qgis.PyQt.QtCore import QDate, QDateTime, Qt
 
 from qtimeseries.receivers import add_qtimeseries
 
 
 class QTimeSeriesAPITestAPI(QTimeSeriesBaseTest):
+
+    @patch('qtimeseries.receivers.get_qgis_layer')
+    def test_temporal_bounds_are_utc(self, get_qgis_layer):
+        layer = SimpleNamespace(temporal_properties=json.dumps({
+            'mode': 'FeatureDateTimeStartAndEndFromFields',
+            'start_field': 'start_time',
+            'end_field': 'end_time',
+        }))
+        qgs_layer = get_qgis_layer.return_value
+        qgs_layer.minimumValue.return_value = QDate(2020, 1, 1)
+        qgs_layer.maximumValue.return_value = QDateTime.fromString(
+            '2020-01-02T03:04:05.123+02:00', Qt.DateFormat.ISODateWithMs
+        )
+
+        result = add_qtimeseries(None, layer=layer)['values']['qtimeseries']
+
+        self.assertEqual(result['start_date'], '2020-01-01T00:00:00Z')
+        self.assertEqual(result['end_date'], '2020-01-02T01:04:05.123000Z')
+
+        qgs_layer.minimumValue.return_value = QDateTime.fromString(
+            '2020-01-01T03:04:05', Qt.DateFormat.ISODate
+        )
+        result = add_qtimeseries(None, layer=layer)['values']['qtimeseries']
+        self.assertEqual(result['start_date'], '2020-01-01T03:04:05Z')
 
     @patch('qtimeseries.receivers.get_qgis_layer')
     def test_start_and_end_fields_require_both_dates(self, get_qgis_layer):
@@ -53,8 +77,8 @@ class QTimeSeriesAPITestAPI(QTimeSeriesBaseTest):
         self.assertEqual(qtimeseries['mode'], 'FeatureDateTimeStartAndEndFromFields')
         self.assertEqual(qtimeseries['start_field'], 'start_time')
         self.assertEqual(qtimeseries['end_field'], 'end_time')
-        self.assertEqual(qtimeseries['start_date'], '2020-01-01T00:00:00')
-        self.assertEqual(qtimeseries['end_date'], '2026-05-31T23:59:59')
+        self.assertEqual(qtimeseries['start_date'], '2020-01-01T00:00:00Z')
+        self.assertEqual(qtimeseries['end_date'], '2026-05-31T23:59:59Z')
 
     def test_initconfig_plugin_start(self):
         """Test data added to API client config"""
