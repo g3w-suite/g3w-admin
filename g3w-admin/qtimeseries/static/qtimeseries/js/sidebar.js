@@ -51,7 +51,7 @@ export default ({
   template: /* html */`
 
     <section>
-      <form v-disabled="0 !== this.status">
+      <form id = "qtimeseries-panel-form" v-disabled="0 !== this.status">
 
         <label id = "qtimeseries-layer-label" style = "display: block">Layer</label>
 
@@ -363,7 +363,7 @@ export default ({
             }
 
             let done   = layers.length;
-            const info =  end ? `${date} - ${end}` : date;
+            const info =  end ? `${moment(date).add(new Date(this.current_date).getTimezoneOffset(), 'minutes').format("YYYY-MM-DD HH:mm:ss")} - ${moment(end).add(new Date(this.current_date).getTimezoneOffset(), 'minutes').format("YYYY-MM-DD HH:mm:ss")}` : moment(date).add(new Date(this.current_date).getTimezoneOffset(), 'minutes').format("YYYY-MM-DD HH:mm:ss");
 
             layers.forEach(layer => {
               layer.once('loadend', ()=> {
@@ -382,7 +382,7 @@ export default ({
             });
           })
         )
-      } catch (e) {
+      } catch(e) {
         console.warn(e); 
       }
       this.current_layers.forEach(l => l.timed = true);
@@ -675,5 +675,12 @@ fieldset:disabled #qtimeseries-range::-moz-range-thumb { opacity: 0; }
 .qtimeseries-buttons > .sidebar-button {
   margin: 2px;
 }
+
+#g3w-timeseries-select-unit,
+#qtimeseries-panel-form .triangle,
+#qtimeseries-panel-form .fa-calendar-alt {
+  color: #000;
+}
+
 </style>`,
 );

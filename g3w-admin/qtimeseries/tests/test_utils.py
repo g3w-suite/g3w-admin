@@ -18,6 +18,7 @@ TEST_BASE_PATH = '/qtimeseries/tests/data/'
 DATASOURCE_PATH = '{}{}'.format(CURRENT_PATH, TEST_BASE_PATH)
 QGS_FILE_RASTER = 'Test_project_for_mesh_time_series_qgis_3_22.qgs'
 QGS_FILE_RASTER_2 = 'Test_project_for_mesh_2_time_series_qgis_3_22.qgs'
+QGS_FILE_START_END_FIELDS = 'TEMPORAL_START_END_FIELDS.qgs'
 
 
 
