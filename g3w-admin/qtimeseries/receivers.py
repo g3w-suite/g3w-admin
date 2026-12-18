@@ -21,7 +21,7 @@ from core.utils.qgisapi import get_qgis_layer
 from base.version import get_version
 
 from qgis.PyQt.QtCore import QDate, QDateTime, Qt
-from datetime import datetime
+from datetime import datetime, timezone
 import json
 
 
@@ -125,13 +125,15 @@ def add_qtimeseries(sender, **kwargs):
                 for key in ('start_date', 'end_date'):
                     value = data['values']['qtimeseries'][key]
                     if isinstance(value, QDate):
-                        value = datetime.fromisoformat(
-                            value.toString(Qt.DateFormat.ISODate)
-                        ).isoformat()
+                        value = datetime.fromisoformat(value.toString(Qt.DateFormat.ISODate))
                     elif isinstance(value, QDateTime):
                         value = datetime.fromisoformat(
-                            value.toString(Qt.DateFormat.ISODateWithMs)
-                        ).isoformat()
+                            value.toString(Qt.DateFormat.ISODateWithMs).replace('Z', '+00:00')
+                        )
+                    if isinstance(value, datetime):
+                        if value.tzinfo is None:
+                            value = value.replace(tzinfo=timezone.utc)
+                        value = value.astimezone(timezone.utc).isoformat().replace('+00:00', 'Z')
                     data['values']['qtimeseries'][key] = value
 
         if data['values'].get('qtimeseries') and \
