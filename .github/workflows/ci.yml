@@ -15,8 +15,11 @@ jobs:
       - run: python -m pip install -r requirements_test.txt
       - run: python -m playwright install --with-deps chromium
       - run: python -m behave --junit --junit-directory g3w-admin/qtimeseries/tests/results
+      - run: python -m behave g3w-admin/qplotly/tests/features --junit --junit-directory g3w-admin/qplotly/tests/results
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: qtimeseries-javascript-bdd-results
-          path: g3w-admin/qtimeseries/tests/results
+          name: javascript-bdd-results
+          path: |
+            g3w-admin/qtimeseries/tests/results
+            g3w-admin/qplotly/tests/results
