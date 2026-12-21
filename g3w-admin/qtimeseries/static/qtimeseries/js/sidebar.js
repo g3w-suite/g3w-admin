@@ -110,7 +110,7 @@ export default ({
             :value  = "has_layers ? step : ''"
             @input  = "step = $event.target.value"
           />
-          <div v-disabled="range.max === range.min">
+          <div v-disabled = "range.max === range.min">
             <section style="display: flex; justify-content: space-between; font-weight: bold">
               <section style="align-self: flex-end"><span class="min-max-label">{{ has_layers ? range.min : '' }}</span></section>
               <div style="display: flex; flex-direction: column; margin: 0 3px">
@@ -283,7 +283,7 @@ export default ({
     resetRangeInputData() {
       this.range.value = 0;
       this.range.max   = this.validateStartDateEndDate()
-        ? Number.parseInt(moment(this.end_date).diff(moment(this.start_date), this.get_step_unit()) / this.get_multiplier() * this.step_multiplier)
+        ? Number.parseInt(moment(this.end_date).diff(moment(this.start_date), this.get_step_unit()) / this.get_multiplier() * this.step_multiplier) - 1
         : 0;
     },
 
