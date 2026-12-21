@@ -363,7 +363,7 @@ export default ({
             }
 
             let done   = layers.length;
-            const info =  end ? `${moment(date).add(new Date(this.current_date).getTimezoneOffset(), 'minutes').format("YYYY-MM-DD HH:mm:ss")} - ${moment(end).add(new Date(this.current_date).getTimezoneOffset(), 'minutes').format("YYYY-MM-DD HH:mm:ss")}` : moment(date).add(new Date(this.current_date).getTimezoneOffset(), 'minutes').format("YYYY-MM-DD HH:mm:ss");
+            const info =  end ? `${moment(date).add(new Date(this.current_date).getTimezoneOffset(), 'minutes').format(this.format)} - ${moment(end).add(new Date(this.current_date).getTimezoneOffset(), 'minutes').format(this.format)}` : moment(date).add(new Date(this.current_date).getTimezoneOffset(), 'minutes').format(this.format);
 
             layers.forEach(layer => {
               layer.once('loadend', ()=> {
