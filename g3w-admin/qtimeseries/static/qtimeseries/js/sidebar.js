@@ -364,15 +364,19 @@ export default ({
             const layers = ids.map(i => GUI.getMapLayerByLayerId(i)); // layers to update
             const offset = new Date(this.current_date).getTimezoneOffset();
             const date   = moment(this.current_date).subtract(offset, 'minutes').toISOString();
-            const end_date = this.range.value === this.range.max && this.get_step() > 1
+            const last = this.range.value === this.range.max;
+            const end_date = last
               ? moment(this.end_date)
-              : moment(this.current_date).add((this.get_step() - 1) * this.get_multiplier(), this.get_step_unit());
-            const end = end_date.clone().subtract(new Date(end_date).getTimezoneOffset(), 'minutes').toISOString();
-            const single_date = !moment(end).isAfter(date);
+              : moment(this.current_date).add(this.get_step() * this.get_multiplier(), this.get_step_unit());
+            const end = end_date.clone()
+              .subtract(new Date(end_date).getTimezoneOffset(), 'minutes')
+              .subtract(last ? 0 : 1, 'milliseconds')
+              .toISOString();
+            const single_date = this.get_step() === 1 || !moment(end).isAfter(date);
             let done = layers.length;
             const info = single_date
               ? moment(this.current_date).format(this.format)
-              : `${moment(this.current_date).format(this.format)} ≤ t ≤ ${end_date.format(this.format)}`;
+              : `${moment(this.current_date).format(this.format)} ≤ t ${last ? '≤' : '<'} ${end_date.format(this.format)}`;
             layers.forEach(layer => {
               layer.once('loadend', () => {
                 GUI.showMapInfo({ info, style: { fontSize: '1.2em', color: 'grey', border: '1px solid grey', padding: '10px' } });

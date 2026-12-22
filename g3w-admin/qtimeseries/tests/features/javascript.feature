@@ -77,10 +77,10 @@ Feature: Time series JavaScript plugin
     When the time series plugin starts
     And I open the time series sidebar
     And I move one step forward
-    Then the map time window is "2024-01-03T00:00:00.000Z/2024-01-04T00:00:00.000Z"
+    Then the map time window is "2024-01-03T00:00:00.000Z/2024-01-04T23:59:59.999Z"
     When I move one step backward
-    Then the map time window is "2024-01-01T00:00:00.000Z/2024-01-02T00:00:00.000Z"
-    And the map time information is "2024-01-01 00:00:00 ≤ t ≤ 2024-01-02 00:00:00"
+    Then the map time window is "2024-01-01T00:00:00.000Z/2024-01-02T23:59:59.999Z"
+    And the map time information is "2024-01-01 00:00:00 ≤ t < 2024-01-03 00:00:00"
 
   Scenario: Reach the inclusive end date with single-instant steps
     Given a temporal layer with unit "d" and step 1
@@ -108,9 +108,9 @@ Feature: Time series JavaScript plugin
     And I move the time slider to 5
     And I set the time step to 2
     Then the time slider has value 0 and maximum 5
-    And the map time window is "2024-01-01T00:00:00.000Z/2024-01-02T00:00:00.000Z"
+    And the map time window is "2024-01-01T00:00:00.000Z/2024-01-02T23:59:59.999Z"
     When I move the time slider to 4
-    Then the map time window is "2024-01-09T00:00:00.000Z/2024-01-10T00:00:00.000Z"
+    Then the map time window is "2024-01-09T00:00:00.000Z/2024-01-10T23:59:59.999Z"
     When I move the time slider to 5
     Then the map time window is "2024-01-11T00:00:00.000Z"
 
@@ -126,10 +126,10 @@ Feature: Time series JavaScript plugin
     When the time series plugin starts
     And I open the time series sidebar
     And I move the time slider to 2
-    Then the map time window is "2024-01-05T00:00:00.000Z/2024-01-06T00:00:00.000Z"
+    Then the map time window is "2024-01-05T00:00:00.000Z/2024-01-06T23:59:59.999Z"
     When I set the end date to "2024-01-07 00:00:00"
     Then the time slider has value 0 and maximum 3
-    And the map time window is "2024-01-01T00:00:00.000Z/2024-01-02T00:00:00.000Z"
+    And the map time window is "2024-01-01T00:00:00.000Z/2024-01-02T23:59:59.999Z"
     When I move the time slider to 3
     Then the map time window is "2024-01-07T00:00:00.000Z"
 
@@ -141,8 +141,8 @@ Feature: Time series JavaScript plugin
     When the time series plugin starts
     And I open the time series sidebar
     And I move the time slider to 1
-    Then the map time window is "2024-03-10T00:00:00.000Z/2024-03-11T00:00:00.000Z"
-    And the map time information is "2024-03-10 00:00:00 ≤ t ≤ 2024-03-11 00:00:00"
+    Then the map time window is "2024-03-10T00:00:00.000Z/2024-03-11T23:59:59.999Z"
+    And the map time information is "2024-03-10 00:00:00 ≤ t < 2024-03-12 00:00:00"
     When I move the time slider to 2
     Then the map time window is "2024-03-12T00:00:00.000Z"
 
