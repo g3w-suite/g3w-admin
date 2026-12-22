@@ -104,8 +104,8 @@ export default ({
             id      = "qtimeseries-step"
             class   = "form-control"
             type    = "number"
-            :min    = "range.min"
-            :max    = "range.max"
+            min     = "0"
+            :max    = "max_steps"
             :step   = "step_multiplier"
             :value  = "has_layers ? step : ''"
             @input  = "step = $event.target.value"
@@ -218,6 +218,7 @@ export default ({
       layers,
       open:             sidebar.open,
       step:             layers[0].options.step,
+      max_steps:        0,
       /** @TODO */
       start_date:       null,
       end_date:         null,
@@ -229,8 +230,8 @@ export default ({
       step_units:       steps,
       step_unit:        layers[0].options.stepunit,
       range:            { value: 0, min: 0, max: 0 },
-      current_layers:   layers.filter(layer => {
-        const projectLayer = g3w.state.project.getLayerById(layer.id);
+      current_layers:   layers.filter(l => {
+        const projectLayer = g3w.state.project.getLayerById(l.id);
         return projectLayer.isChecked() && projectLayer.isVisible();
       }),
       current_date:     null,
@@ -269,6 +270,7 @@ export default ({
       // The timeline covers the full span of all selected layers.
       this.start_date   = moment.min(this.current_layers.map(l => l.start_date));
       this.end_date     = moment.max(this.current_layers.map(l => l.end_date));
+      this.max_steps    = moment(this.end_date).diff(moment(this.start_date), this.get_step_unit());
       this.max_date     = this.end_date;
       this.min_date     = this.start_date;
       this.current_date = this.start_date;
@@ -283,7 +285,7 @@ export default ({
     resetRangeInputData() {
       this.range.value = 0;
       this.range.max   = this.validateStartDateEndDate()
-        ? Number.parseInt(moment(this.end_date).diff(moment(this.start_date), this.get_step_unit()) / this.get_multiplier() * this.step_multiplier) - (this.step > 1 ? 1 : 0)
+        ? Number.parseInt(moment(this.end_date).diff(moment(this.start_date), this.get_step_unit()) / (this.step * this.get_multiplier() * this.step_multiplier)) - (this.step > 1 ? 0 : 1)
         : 0;
     },
 
@@ -323,7 +325,7 @@ export default ({
       }
     },
 
-    /**
+    /**getTimeLayer
      * Request image to server
      * 
      * @returns { Promise<void> }
@@ -356,15 +358,15 @@ export default ({
             const offset = new Date(this.current_date).getTimezoneOffset();
             const date   = moment(this.current_date).add(Math.abs(offset), 'minutes').toISOString();
             const max    = moment(this.end_date).add(Math.abs(offset), 'minutes').toISOString(); // layer end date
-            let end      = moment(date).add((this.step -1) * this.get_multiplier(), this.get_step_unit()).toISOString();
+            let end      = moment(date).add(this.step * this.get_multiplier(), this.get_step_unit()).toISOString();
 
             if (moment(end).isAfter(max)) {
               end = max;
             }
 
             let done   = layers.length;
-            const info =  this.step > 1 && end 
-              ? `${moment(date).add(new Date(this.current_date).getTimezoneOffset(), 'minutes').format(this.format)} - ${moment(end).add(new Date(this.current_date).getTimezoneOffset(), 'minutes').format(this.format)}` 
+            const info = end 
+              ? `${moment(date).add(new Date(this.current_date).getTimezoneOffset(), 'minutes').format(this.format)} ≤ t < ${moment(end).add(new Date(this.current_date).getTimezoneOffset(), 'minutes').format(this.format)}` 
               : moment(date).add(new Date(this.current_date).getTimezoneOffset(), 'minutes').format(this.format);
             layers.forEach(layer => {
               layer.once('loadend', ()=> {
@@ -397,7 +399,7 @@ export default ({
      * @returns { Promise<void> }
      */
     async changeRangeStep(range) {
-      this.range.value = 1 * range.value;
+      this.range.value = 1 * range.value * this.step  ;
       this.current_date = moment(this.start_date).add(this.range.value * this.get_multiplier(), this.get_step_unit());
       await this.getTimeLayer()
     },
@@ -407,7 +409,7 @@ export default ({
      * 
      * @param datetime
      */
-    changeStartDateTime(datetime=null) {
+    changeStartDateTime(datetime = null) {
       datetime          = moment(datetime).isValid() ? datetime : null;
       this.start_date   = datetime;
       this.current_date = datetime;
@@ -435,7 +437,7 @@ export default ({
      * @returns { boolean }
      */
     validateStartDateEndDate() {
-      return this.start_date && this.end_date ? moment(this.start_date).isValid() && moment(this.end_date).isValid() : false;
+      return this.start_date && this.end_date && this.step < this.max_steps ? moment(this.start_date).isValid() && moment(this.end_date).isValid() : false;
     },
 
     /**
@@ -469,7 +471,7 @@ export default ({
           return;
         }
         try {
-          this.range.value += status * this.step;
+          this.range.value += status;
           if (this.range.value > this.range.max || this.range.value < 0) {
             this.resetRangeInputData();
             this.pause();
@@ -554,8 +556,8 @@ export default ({
     },
 
     normalizeSelectedLayers(layers, previous = []) {
-      const project = g3wsdk.core.project.ProjectsRegistry.getCurrentProject();
-      const added = new Set(layers.filter(layer => !previous.includes(layer)));
+      const project         = g3wsdk.core.project.ProjectsRegistry.getCurrentProject();
+      const added           = new Set(layers.filter(layer => !previous.includes(layer)));
       const selectedByGroup = new Map();
 
       layers.forEach(layer => {
@@ -568,7 +570,7 @@ export default ({
 
       return layers.filter(layer => {
         const group = project.getLayerById(layer.id).state.parentGroup;
-        return !group?.['mutually-exclusive'] || selectedByGroup.get(group) === layer;
+        return !group?.['mutually-exclusive'] || layer === selectedByGroup.get(group) ;
       });
     },
 
@@ -580,6 +582,7 @@ export default ({
      * @since v3.5 add step watch
      */
     step() {
+      this.resetRangeInputData();
       this.getTimeLayer();
     },
 
