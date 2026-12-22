@@ -68,7 +68,7 @@ Feature: Time series JavaScript plugin
     Given a temporal layer with unit "d" and step 1
     When the time series plugin starts
     And I open the time series sidebar
-    Then the map time window is "2024-01-01T00:00:00.000Z/2024-01-02T00:00:00.000Z"
+    Then the map time window is "2024-01-01T00:00:00.000Z"
     When I close the time series panel
     Then the sidebar is closed and the map time filter is removed
 
@@ -85,15 +85,55 @@ Feature: Time series JavaScript plugin
     Given a temporal layer with unit "d" and step 3
     When the time series plugin starts
     And I open the time series sidebar
-    And I move the time slider to 9
+    And I move the time slider to 3
     Then the map time window is "2024-01-10T00:00:00.000Z/2024-01-11T00:00:00.000Z"
+
+  Scenario: Changing the step resets the timeline and bounds
+    Given a temporal layer with unit "d" and step 1
+    When the time series plugin starts
+    And I open the time series sidebar
+    And I move the time slider to 5
+    And I set the time step to 2
+    Then the time slider has value 0 and maximum 4
+    And the map time window is "2024-01-01T00:00:00.000Z/2024-01-03T00:00:00.000Z"
+    When I move the time slider to 4
+    Then the map time window is "2024-01-09T00:00:00.000Z/2024-01-11T00:00:00.000Z"
+
+  Scenario: A weekly step uses seven days for each interval
+    Given a temporal layer with unit "wk" and step 1
+    When the time series plugin starts
+    And I open the time series sidebar
+    And I move one step forward
+    Then the map time window is "2024-01-08T00:00:00.000Z"
+
+  Scenario: Changing the end date resets the timeline and map
+    Given a temporal layer with unit "d" and step 2
+    When the time series plugin starts
+    And I open the time series sidebar
+    And I move the time slider to 2
+    Then the map time window is "2024-01-05T00:00:00.000Z/2024-01-07T00:00:00.000Z"
+    When I set the end date to "2024-01-07 00:00:00"
+    Then the time slider has value 0 and maximum 2
+    And the map time window is "2024-01-01T00:00:00.000Z/2024-01-03T00:00:00.000Z"
+
+  Scenario: Switching from weekly to daily steps resets the unit multiplier
+    Given a temporal layer with unit "wk" and step 1
+    When the time series plugin starts
+    And I open the time series sidebar
+    And I change the time unit to "days"
+    And I move one step forward
+    Then the map time window is "2024-01-02T00:00:00.000Z"
+    When I close the time series panel
+    And I open the time series sidebar
+    And I move one step forward
+    Then the map time window is "2024-01-02T00:00:00.000Z"
 
   Scenario: Play and pause time series animation
     Given a temporal layer with unit "d" and step 1
     When the time series plugin starts
     And I open the time series sidebar
     And I play the animation for one second
-    Then the map time window is "2024-01-02T00:00:00.000Z/2024-01-03T00:00:00.000Z"
+    Then the map time window is "2024-01-02T00:00:00.000Z"
     When I pause the animation
     Then the time window stays unchanged for two seconds
 
@@ -126,7 +166,7 @@ Feature: Time series JavaScript plugin
     When I select time layer "rain"
     Then only time layer "rain" is selected and checked
     And the time controls are available
-    And the map time window is "2024-01-01T00:00:00.000Z/2024-01-02T00:00:00.000Z"
+    And the map time window is "2024-01-01T00:00:00.000Z"
 
   Scenario: Remove the last selected time layer
     Given a temporal layer with unit "d" and step 1

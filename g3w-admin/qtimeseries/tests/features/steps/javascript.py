@@ -42,8 +42,8 @@ def temporal_layer(context, unit, step):
             "units": unit,
             "step": step,
             "field": "observed",
-            "start_date": "2024-01-01T00:00:00",
-            "end_date": "2024-01-11T00:00:00",
+            "start_date": "2024-01-01T00:00:00Z",
+            "end_date": "2024-01-11T00:00:00Z",
         },
     }]
 
@@ -257,6 +257,28 @@ def move_slider(context, value):
     slider = context.page.locator("#qtimeseries-range")
     slider.fill(str(value))
     slider.dispatch_event("change")
+
+
+@when("I set the time step to {value:d}")
+def set_time_step(context, value):
+    context.page.locator("#qtimeseries-step").fill(str(value))
+
+
+@when('I change the time unit to "{unit}"')
+def change_time_unit(context, unit):
+    context.page.evaluate("unit => testState.panels[0].internalPanel.step_unit = unit", unit)
+
+
+@when('I set the end date to "{value}"')
+def set_end_date(context, value):
+    context.page.evaluate("value => { testState.panels[0].internalPanel.changeEndDateTime(value); }", value)
+
+
+@then("the time slider has value {value:d} and maximum {maximum:d}")
+def slider_bounds(context, value, maximum):
+    slider = context.page.locator("#qtimeseries-range")
+    expect(slider).to_have_value(str(value))
+    expect(slider).to_have_attribute("max", str(maximum))
 
 
 @when("I play the animation for one second")
