@@ -363,13 +363,17 @@ export default ({
             if (moment(end).isAfter(max)) {
               end = max;
             }
+            //need to remove one step from the end date to get the correct TIME range
+            const time_end  = moment(end).add(-1 * this.get_multiplier(), this.get_step_unit()).toISOString();
+            let done        = layers.length;
+            //check if single date should be used to pass it to the TIME parameter
+            let single_date = 1 === this.step || !moment(time_end).isAfter(date) ? true : false;
 
-            let done   = layers.length;
             const info = end 
               ? `${moment(date).add(new Date(this.current_date).getTimezoneOffset(), 'minutes').format(this.format)} ≤ t < ${moment(end).add(new Date(this.current_date).getTimezoneOffset(), 'minutes').format(this.format)}` 
               : moment(date).add(new Date(this.current_date).getTimezoneOffset(), 'minutes').format(this.format);
             layers.forEach(layer => {
-              layer.once('loadend', ()=> {
+              layer.once('loadend', () => {
                 GUI.showMapInfo({ info, style: { fontSize: '1.2em', color: 'grey', border: '1px solid grey', padding: '10px' } });
                 if (0 === --done) {
                   resolve();
@@ -381,7 +385,7 @@ export default ({
                   reject();
                 }
               });
-              GUI.updateMapLayer(layer, { force: true, TIME: this.step > 1 ? `${date}/${end}` : date }, { showSpinner: false });
+              GUI.updateMapLayer(layer, { force: true, TIME: single_date ? date : `${date}/${time_end}` }, { showSpinner: false });
             });
           })
         )
