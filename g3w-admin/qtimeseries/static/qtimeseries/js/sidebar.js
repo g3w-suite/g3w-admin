@@ -291,9 +291,7 @@ export default ({
     resetRangeInputData() {
       this.range.value = 0;
       this.range.max   = this.validateStartDateEndDate()
-        ? Math.max(0, Number(this.step) === 1
-          ? Math.floor(this.max_steps)
-          : Math.ceil(this.max_steps / this.step) - 1)
+        ? Math.max(0, Math.floor(this.max_steps / this.step))
         : 0;
       this.current_date = this.start_date;
     },
@@ -366,19 +364,17 @@ export default ({
             const layers = ids.map(i => GUI.getMapLayerByLayerId(i)); // layers to update
             const offset = new Date(this.current_date).getTimezoneOffset();
             const date   = moment(this.current_date).subtract(offset, 'minutes').toISOString();
-            const max    = moment(this.end_date).subtract(new Date(this.end_date).getTimezoneOffset(), 'minutes').toISOString(); // layer end date
-            let end      = moment(date).add(this.get_step() * this.get_multiplier(), this.get_step_unit()).toISOString();
-
-            if (moment(end).isAfter(max)) {
-              end = max;
-            }
-
-            let done   = layers.length;
-            const info = this.step > 1
-              ? `${moment(date).add(offset, 'minutes').format(this.format)} ≤ t ≤ ${moment(end).add(offset, 'minutes').format(this.format)}`
-              : moment(date).add(offset, 'minutes').format(this.format);
+            const end_date = this.range.value === this.range.max && this.get_step() > 1
+              ? moment(this.end_date)
+              : moment(this.current_date).add((this.get_step() - 1) * this.get_multiplier(), this.get_step_unit());
+            const end = end_date.clone().subtract(new Date(end_date).getTimezoneOffset(), 'minutes').toISOString();
+            const single_date = !moment(end).isAfter(date);
+            let done = layers.length;
+            const info = single_date
+              ? moment(this.current_date).format(this.format)
+              : `${moment(this.current_date).format(this.format)} ≤ t ≤ ${end_date.format(this.format)}`;
             layers.forEach(layer => {
-              layer.once('loadend', ()=> {
+              layer.once('loadend', () => {
                 GUI.showMapInfo({ info, style: { fontSize: '1.2em', color: 'grey', border: '1px solid grey', padding: '10px' } });
                 if (0 === --done) {
                   resolve();
@@ -390,7 +386,7 @@ export default ({
                   reject();
                 }
               });
-              GUI.updateMapLayer(layer, { force: true, TIME: this.step > 1 ? `${date}/${end}` : date }, { showSpinner: false });
+              GUI.updateMapLayer(layer, { force: true, TIME: single_date ? date : `${date}/${end}` }, { showSpinner: false });
             });
           })
         )

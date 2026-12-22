@@ -77,10 +77,10 @@ Feature: Time series JavaScript plugin
     When the time series plugin starts
     And I open the time series sidebar
     And I move one step forward
-    Then the map time window is "2024-01-03T00:00:00.000Z/2024-01-05T00:00:00.000Z"
+    Then the map time window is "2024-01-03T00:00:00.000Z/2024-01-04T00:00:00.000Z"
     When I move one step backward
-    Then the map time window is "2024-01-01T00:00:00.000Z/2024-01-03T00:00:00.000Z"
-    And the map time information is "2024-01-01 00:00:00 ≤ t ≤ 2024-01-03 00:00:00"
+    Then the map time window is "2024-01-01T00:00:00.000Z/2024-01-02T00:00:00.000Z"
+    And the map time information is "2024-01-01 00:00:00 ≤ t ≤ 2024-01-02 00:00:00"
 
   Scenario: Reach the inclusive end date with single-instant steps
     Given a temporal layer with unit "d" and step 1
@@ -107,10 +107,12 @@ Feature: Time series JavaScript plugin
     And I open the time series sidebar
     And I move the time slider to 5
     And I set the time step to 2
-    Then the time slider has value 0 and maximum 4
-    And the map time window is "2024-01-01T00:00:00.000Z/2024-01-03T00:00:00.000Z"
+    Then the time slider has value 0 and maximum 5
+    And the map time window is "2024-01-01T00:00:00.000Z/2024-01-02T00:00:00.000Z"
     When I move the time slider to 4
-    Then the map time window is "2024-01-09T00:00:00.000Z/2024-01-11T00:00:00.000Z"
+    Then the map time window is "2024-01-09T00:00:00.000Z/2024-01-10T00:00:00.000Z"
+    When I move the time slider to 5
+    Then the map time window is "2024-01-11T00:00:00.000Z"
 
   Scenario: A weekly step uses seven days for each interval
     Given a temporal layer with unit "wk" and step 1
@@ -124,10 +126,25 @@ Feature: Time series JavaScript plugin
     When the time series plugin starts
     And I open the time series sidebar
     And I move the time slider to 2
-    Then the map time window is "2024-01-05T00:00:00.000Z/2024-01-07T00:00:00.000Z"
+    Then the map time window is "2024-01-05T00:00:00.000Z/2024-01-06T00:00:00.000Z"
     When I set the end date to "2024-01-07 00:00:00"
-    Then the time slider has value 0 and maximum 2
-    And the map time window is "2024-01-01T00:00:00.000Z/2024-01-03T00:00:00.000Z"
+    Then the time slider has value 0 and maximum 3
+    And the map time window is "2024-01-01T00:00:00.000Z/2024-01-02T00:00:00.000Z"
+    When I move the time slider to 3
+    Then the map time window is "2024-01-07T00:00:00.000Z"
+
+  Scenario: Multi-day windows preserve wall time across daylight saving
+    Given the project layers are
+      """
+      [{"id":"rain","qtimeseries":{"units":"d","step":2,"start_date":"2024-03-08T00:00:00Z","end_date":"2024-03-12T00:00:00Z"}}]
+      """
+    When the time series plugin starts
+    And I open the time series sidebar
+    And I move the time slider to 1
+    Then the map time window is "2024-03-10T00:00:00.000Z/2024-03-11T00:00:00.000Z"
+    And the map time information is "2024-03-10 00:00:00 ≤ t ≤ 2024-03-11 00:00:00"
+    When I move the time slider to 2
+    Then the map time window is "2024-03-12T00:00:00.000Z"
 
   Scenario: Switching from weekly to daily steps resets the unit multiplier
     Given a temporal layer with unit "wk" and step 1

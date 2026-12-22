@@ -11,15 +11,76 @@ __date__ = '2020-12-02'
 __copyright__ = 'Copyright 2015 - 2021, Gis3w'
 
 from django.urls import reverse
+from django.test import SimpleTestCase
 from .base import QTimeSeriesBaseTest
 import json
 import datetime
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
-from qgis.PyQt.QtCore import QDate, QDateTime, Qt
+from qgis.PyQt.QtCore import QDate, QDateTime, Qt, QUrl
+from qgis.PyQt.QtGui import QImage
+from qgis.core import Qgis, QgsFeature, QgsGeometry, QgsMarkerSymbol, QgsPointXY, QgsProject, QgsVectorLayer
+from qgis.server import QgsBufferServerResponse, QgsServer, QgsServerRequest
 
 from qtimeseries.receivers import add_qtimeseries
+
+
+class QTimeSeriesWmsTest(SimpleTestCase):
+    def test_feature_visibility_respects_qgis_temporal_limits(self):
+        project = QgsProject()
+        layer = QgsVectorLayer(
+            'Point?crs=EPSG:4326&field=start_time:datetime&field=end_time:datetime',
+            'temporal', 'memory'
+        )
+        self.assertTrue(layer.isValid())
+        feature = QgsFeature(layer.fields())
+        feature.setGeometry(QgsGeometry.fromPointXY(QgsPointXY(0, 0)))
+        feature.setAttributes([
+            QDateTime.fromString('2024-01-01T00:00:00Z', Qt.DateFormat.ISODate),
+            QDateTime.fromString('2024-01-11T00:00:00Z', Qt.DateFormat.ISODate),
+        ])
+        self.assertTrue(layer.dataProvider().addFeatures([feature])[0])
+        layer.updateExtents()
+        layer.renderer().setSymbol(QgsMarkerSymbol.createSimple({'name': 'circle', 'size': '4'}))
+        temporal = layer.temporalProperties()
+        temporal.setIsActive(True)
+        temporal.setMode(Qgis.VectorTemporalMode.FeatureDateTimeStartAndEndFromFields)
+        temporal.setStartField('start_time')
+        temporal.setEndField('end_time')
+        project.setCrs(layer.crs())
+        project.addMapLayer(layer)
+        server = QgsServer()
+
+        def visible(time):
+            request = QgsServerRequest()
+            request.setUrl(QUrl(
+                'http://localhost/?SERVICE=WMS&REQUEST=GetMap&VERSION=1.3.0'
+                '&LAYERS=temporal&STYLES=&CRS=EPSG:4326&BBOX=-1,-1,1,1'
+                '&WIDTH=64&HEIGHT=64&FORMAT=image/png&TRANSPARENT=TRUE&TIME=' + time
+            ))
+            response = QgsBufferServerResponse()
+            server.handleRequest(request, response, project)
+            self.assertEqual(response.statusCode(), 200)
+            image = QImage.fromData(response.body())
+            self.assertFalse(image.isNull())
+            return image.pixelColor(32, 32).alpha() > 0
+
+        for mode, includes_end in (
+            (Qgis.VectorTemporalLimitMode.IncludeBeginExcludeEnd, False),
+            (Qgis.VectorTemporalLimitMode.IncludeBeginIncludeEnd, True),
+        ):
+            temporal.setLimitMode(mode)
+            for time, expected in (
+                ('2023-12-31T00:00:00Z', False),
+                ('2024-01-01T00:00:00Z', True),
+                ('2024-01-06T00:00:00Z', True),
+                ('2024-01-11T00:00:00Z', includes_end),
+                ('2024-01-12T00:00:00Z', False),
+                ('2024-01-09T00:00:00Z/2024-01-10T00:00:00Z', True),
+            ):
+                with self.subTest(mode=mode, time=time):
+                    self.assertEqual(visible(time), expected)
 
 
 class QTimeSeriesAPITestAPI(QTimeSeriesBaseTest):
