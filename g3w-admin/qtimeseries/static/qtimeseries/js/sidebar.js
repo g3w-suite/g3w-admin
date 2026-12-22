@@ -283,7 +283,7 @@ export default ({
     resetRangeInputData() {
       this.range.value = 0;
       this.range.max   = this.validateStartDateEndDate()
-        ? Number.parseInt(moment(this.end_date).diff(moment(this.start_date), this.get_step_unit()) / this.get_multiplier() * this.step_multiplier) - 1
+        ? Number.parseInt(moment(this.end_date).diff(moment(this.start_date), this.get_step_unit()) / this.get_multiplier() * this.step_multiplier) - (this.step > 1 ? 1 : 0)
         : 0;
     },
 
@@ -356,15 +356,16 @@ export default ({
             const offset = new Date(this.current_date).getTimezoneOffset();
             const date   = moment(this.current_date).add(Math.abs(offset), 'minutes').toISOString();
             const max    = moment(this.end_date).add(Math.abs(offset), 'minutes').toISOString(); // layer end date
-            let end      = moment(date).add(this.step * this.get_multiplier(), this.get_step_unit()).toISOString();
+            let end      = moment(date).add((this.step -1) * this.get_multiplier(), this.get_step_unit()).toISOString();
 
             if (moment(end).isAfter(max)) {
               end = max;
             }
 
             let done   = layers.length;
-            const info =  end ? `${moment(date).add(new Date(this.current_date).getTimezoneOffset(), 'minutes').format(this.format)} - ${moment(end).add(new Date(this.current_date).getTimezoneOffset(), 'minutes').format(this.format)}` : moment(date).add(new Date(this.current_date).getTimezoneOffset(), 'minutes').format(this.format);
-
+            const info =  this.step > 1 && end 
+              ? `${moment(date).add(new Date(this.current_date).getTimezoneOffset(), 'minutes').format(this.format)} - ${moment(end).add(new Date(this.current_date).getTimezoneOffset(), 'minutes').format(this.format)}` 
+              : moment(date).add(new Date(this.current_date).getTimezoneOffset(), 'minutes').format(this.format);
             layers.forEach(layer => {
               layer.once('loadend', ()=> {
                 GUI.showMapInfo({ info, style: { fontSize: '1.2em', color: 'grey', border: '1px solid grey', padding: '10px' } });
@@ -378,7 +379,7 @@ export default ({
                   reject();
                 }
               });
-              GUI.updateMapLayer(layer, { force: true, TIME: `${date}/${end}` }, { showSpinner: false });
+              GUI.updateMapLayer(layer, { force: true, TIME: this.step > 1 ? `${date}/${end}` : date }, { showSpinner: false });
             });
           })
         )
