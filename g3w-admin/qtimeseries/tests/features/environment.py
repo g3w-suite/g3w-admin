@@ -36,7 +36,7 @@ def before_all(context):
 
 
 def before_scenario(context, scenario):
-    browser_context = context.browser.new_context(timezone_id="UTC")
+    browser_context = context.browser.new_context(timezone_id=context.config.userdata.get("timezone", "UTC"))
     context.add_cleanup(browser_context.close)
     context.page = browser_context.new_page()
     context.errors = []
