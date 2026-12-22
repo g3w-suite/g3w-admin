@@ -227,6 +227,16 @@ def map_time_window(context, window):
     assert context.page.evaluate("testState.updates.at(-1).id") == "rain"
 
 
+@then('the map time information is "{info}"')
+def map_time_information(context, info):
+    context.page.wait_for_function("info => testState.info?.info === info", arg=info)
+
+
+@then('the displayed step unit is "{unit}"')
+def displayed_step_unit(context, unit):
+    expect(context.page.locator('label[for="qtimeseries-step"]')).to_contain_text(unit)
+
+
 @when("I close the time series panel")
 def close_panel(context):
     context.page.get_by_role("button", name="Close time series", exact=True).click()

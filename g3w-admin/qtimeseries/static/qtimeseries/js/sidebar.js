@@ -132,6 +132,7 @@ export default ({
           <x-select
             v-if      = "has_layers"
             id        = "g3w-timeseries-select-unit"
+            ref       = "select-unit"
             :value    = "step_unit"
             @change   = "step_unit = $event.target.value"
           >
@@ -290,7 +291,9 @@ export default ({
     resetRangeInputData() {
       this.range.value = 0;
       this.range.max   = this.validateStartDateEndDate()
-        ? Math.max(0, Math.ceil(this.max_steps / this.step) - 1)
+        ? Math.max(0, Number(this.step) === 1
+          ? Math.floor(this.max_steps)
+          : Math.ceil(this.max_steps / this.step) - 1)
         : 0;
       this.current_date = this.start_date;
     },
@@ -372,7 +375,7 @@ export default ({
 
             let done   = layers.length;
             const info = this.step > 1
-              ? `${moment(date).add(offset, 'minutes').format(this.format)} ≤ t < ${moment(end).add(offset, 'minutes').format(this.format)}`
+              ? `${moment(date).add(offset, 'minutes').format(this.format)} ≤ t ≤ ${moment(end).add(offset, 'minutes').format(this.format)}`
               : moment(date).add(offset, 'minutes').format(this.format);
             layers.forEach(layer => {
               layer.once('loadend', ()=> {
@@ -541,6 +544,7 @@ export default ({
     },
 
     syncSelectedLayers() {
+      this.$refs['select-unit']?.trigger?.setAttribute('aria-label', this.$t('plugins.qtimeseries.stepsunit.label'));
       const select = this.$refs['select-layers'];
       if (!select?.container) { return; }
       select.trigger.setAttribute('aria-labelledby', 'qtimeseries-layer-label');
