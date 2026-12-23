@@ -341,7 +341,7 @@ export default ({
       await this.$nextTick();
       const ids = this.current_layers.map(l => l.id);
       if (!ids.length) { return; }
-      const project  = GUI.state.project;
+      const project  = g3wsdk.core.project.ProjectsRegistry.getCurrentProject();
       try {
         await (
           new Promise((resolve, reject) => {
