@@ -291,7 +291,7 @@ export default ({
     resetRangeInputData() {
       this.range.value = 0;
       this.range.max   = this.validateStartDateEndDate()
-        ? Math.max(0, Math.floor(this.max_steps / this.step))
+        ? Math.max(0, Math.ceil(this.max_steps / this.step) - 1)
         : 0;
       this.current_date = this.start_date;
     },
@@ -341,7 +341,7 @@ export default ({
       await this.$nextTick();
       const ids = this.current_layers.map(l => l.id);
       if (!ids.length) { return; }
-      const project  = g3wsdk.core.project.ProjectsRegistry.getCurrentProject();
+      const project  = GUI.state.project;
       try {
         await (
           new Promise((resolve, reject) => {
@@ -370,13 +370,11 @@ export default ({
               : moment(this.current_date).add(this.get_step() * this.get_multiplier(), this.get_step_unit());
             const end = end_date.clone()
               .subtract(new Date(end_date).getTimezoneOffset(), 'minutes')
-              .subtract(last ? 0 : 1, 'milliseconds')
+              .subtract(1, 'milliseconds')
               .toISOString();
             const single_date = this.get_step() === 1 || !moment(end).isAfter(date);
             let done = layers.length;
-            const info = single_date
-              ? moment(this.current_date).format(this.format)
-              : `${moment(this.current_date).format(this.format)} ≤ t ${last ? '≤' : '<'} ${end_date.format(this.format)}`;
+            const info = `${moment(this.current_date).format(this.format)} ≤ t < ${end_date.format(this.format)}`;
             layers.forEach(layer => {
               layer.once('loadend', () => {
                 GUI.showMapInfo({ info, style: { fontSize: '1.2em', color: 'grey', border: '1px solid grey', padding: '10px' } });
