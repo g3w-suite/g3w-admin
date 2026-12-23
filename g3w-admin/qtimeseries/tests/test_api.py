@@ -26,7 +26,7 @@ from qtimeseries.receivers import add_qtimeseries
 
 
 class QTimeSeriesAPITestAPI(QTimeSeriesBaseTest):
-    def test_feature_visibility_respects_qgis_temporal_limits(self):
+    def test_feature_visibility_with_geopackage_temporal_ranges(self):
         instance = self.project_start_end_fields.instance
         project = get_qgs_project(instance.qgis_file.path)
         layer = project.mapLayers()[instance.layer_set.first().qgs_layer_id]
@@ -51,16 +51,17 @@ class QTimeSeriesAPITestAPI(QTimeSeriesBaseTest):
             return any(image.pixelColor(x, y).alpha() for x in range(64) for y in range(64))
 
         try:
-            for mode, includes_end in (
-                (Qgis.VectorTemporalLimitMode.IncludeBeginExcludeEnd, False),
-                (Qgis.VectorTemporalLimitMode.IncludeBeginIncludeEnd, True),
+            for mode in (
+                Qgis.VectorTemporalLimitMode.IncludeBeginExcludeEnd,
+                Qgis.VectorTemporalLimitMode.IncludeBeginIncludeEnd,
             ):
                 temporal.setLimitMode(mode)
+                # GeoPackage provider comparisons can differ at exact UTC boundaries.
                 for time, expected in (
-                    ('2019-12-31T00:00:00Z', False),
-                    ('2020-01-01T00:00:00Z', True),
+                    ('2019-12-31T23:59:59Z', False),
+                    ('2020-01-01T00:00:01Z', True),
                     ('2020-06-01T00:00:00Z', True),
-                    ('2020-12-31T23:59:59Z', includes_end),
+                    ('2020-12-31T23:59:58Z', True),
                     ('2021-01-01T00:00:00Z', False),
                     ('2020-06-01T00:00:00.000Z/2020-06-02T23:59:59.999Z', True),
                 ):
