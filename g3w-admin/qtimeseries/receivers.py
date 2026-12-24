@@ -21,7 +21,7 @@ from core.utils.qgisapi import get_qgis_layer
 from base.version import get_version
 
 from qgis.PyQt.QtCore import QDate, QDateTime, Qt
-from datetime import datetime
+from datetime import datetime, timezone
 import json
 
 
@@ -97,37 +97,49 @@ def add_qtimeseries(sender, **kwargs):
         qgs_maplayer = get_qgis_layer(kwargs['layer'])
         data['values']['qtimeseries'] = json.loads(kwargs['layer'].temporal_properties)
 
-        if data['values']['qtimeseries'] and data['values']['qtimeseries']['mode'] == 'FeatureDateTimeInstantFromField':
+        if data['values']['qtimeseries'] and data['values']['qtimeseries']['mode'] in (
+                'FeatureDateTimeInstantFromField',
+                'FeatureDateTimeStartAndEndFromFields'):
 
             # Add start_date end end_date:
-            findex = qgs_maplayer.dataProvider().fieldNameIndex(data['values']['qtimeseries']['field'])
+            if data['values']['qtimeseries']['mode'] == 'FeatureDateTimeInstantFromField':
+                start_field = end_field = data['values']['qtimeseries']['field']
+            else:
+                start_field = data['values']['qtimeseries']['start_field']
+                end_field = data['values']['qtimeseries']['end_field']
 
-            data['values']['qtimeseries']['start_date'] = qgs_maplayer.minimumValue(findex)
-            data['values']['qtimeseries']['end_date'] = qgs_maplayer.maximumValue(findex)
-            if isinstance(data['values']['qtimeseries']['start_date'], QDate) or isinstance(data['values']['qtimeseries']['start_date'],
-                                                                                 QDateTime):
-                isdate = isinstance(data['values']['qtimeseries']['start_date'], QDate)
-                # NOTE: use the namespaced Qt.DateFormat.* for PyQt6 (QGIS 4.2)
-                # compatibility; PyQt5 (QGIS 3.44) supports it as well.
-                if not hasattr(QDate, 'isoformat'):
-                    QDate.isoformat = lambda d: d.toString(Qt.DateFormat.ISODate)
-                if not hasattr(QDateTime, 'isoformat'):
-                    QDateTime.isoformat = lambda d: d.toString(Qt.DateFormat.ISODateWithMs)
-                data['values']['qtimeseries']['start_date'] = data['values']['qtimeseries']['start_date'].isoformat()
-                data['values']['qtimeseries']['end_date'] = data['values']['qtimeseries']['end_date'].isoformat()
+            fields = qgs_maplayer.fields()
+            data['values']['qtimeseries']['start_date'] = qgs_maplayer.minimumValue(
+                fields.indexFromName(start_field))
+            data['values']['qtimeseries']['end_date'] = qgs_maplayer.maximumValue(
+                fields.indexFromName(end_field))
+            bounds = (
+                data['values']['qtimeseries']['start_date'],
+                data['values']['qtimeseries']['end_date'],
+            )
+            if any(value is None or (
+                    isinstance(value, (QDate, QDateTime)) and value.isNull())
+                   for value in bounds):
+                del data['values']['qtimeseries']
+            else:
+                for key in ('start_date', 'end_date'):
+                    value = data['values']['qtimeseries'][key]
+                    if isinstance(value, QDate):
+                        value = datetime.fromisoformat(value.toString(Qt.DateFormat.ISODate))
+                    elif isinstance(value, QDateTime):
+                        value = datetime.fromisoformat(
+                            value.toString(Qt.DateFormat.ISODateWithMs).replace('Z', '+00:00')
+                        )
+                    if isinstance(value, datetime):
+                        if value.tzinfo is None:
+                            value = value.replace(tzinfo=timezone.utc)
+                        value = value.astimezone(timezone.utc).isoformat().replace('+00:00', 'Z')
+                    data['values']['qtimeseries'][key] = value
 
-                # Rebuild as iso format date with minutes and seconds
-                if isdate:
-                    data['values']['qtimeseries']['start_date'] = datetime.fromisoformat(
-                        data['values']['qtimeseries']['start_date']
-                    ).isoformat()
-
-                    data['values']['qtimeseries']['end_date'] = datetime.fromisoformat(
-                        data['values']['qtimeseries']['end_date']
-                    ).isoformat()
-
-        if data['values']['qtimeseries'] and data['values']['qtimeseries']['mode'] in ('RasterTemporalRangeFromDataProvider',
-                                                                 'MeshTemporalRangeFromDataProvider'):
+        if data['values'].get('qtimeseries') and \
+                data['values']['qtimeseries']['mode'] in (
+                    'RasterTemporalRangeFromDataProvider',
+                    'MeshTemporalRangeFromDataProvider'):
 
             # If layer is a wms only for external
             if kwargs['layer'].layer_type != Layer.TYPES.wms or \
