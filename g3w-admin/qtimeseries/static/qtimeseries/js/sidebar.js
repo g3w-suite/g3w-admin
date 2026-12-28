@@ -372,7 +372,6 @@ export default ({
               .subtract(new Date(end_date).getTimezoneOffset(), 'minutes')
               .subtract(1, 'milliseconds')
               .toISOString();
-            const single_date = this.get_step() === 1 || !moment(end).isAfter(date);
             let done = layers.length;
             const info = `${moment(this.current_date).format(this.format)} ≤ t < ${end_date.format(this.format)}`;
             layers.forEach(layer => {
@@ -388,7 +387,7 @@ export default ({
                   reject();
                 }
               });
-              GUI.updateMapLayer(layer, { force: true, TIME: single_date ? date : `${date}/${end}` }, { showSpinner: false });
+              GUI.updateMapLayer(layer, { force: true, TIME: moment(end).isAfter(date) ? `${date}/${end}` : date }, { showSpinner: false });
             });
           })
         )
