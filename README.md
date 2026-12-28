@@ -215,6 +215,17 @@ Depending on the component you want to translate you can start by consulting one
 
 </details>
 
+
+<details>
+
+<summary>2. How can I remove the dark box over the portal home page photo?</summary>
+
+In the [administration panel](https://g3wsuite.it/en/docs/administration-panel/), open **General suite data**. Under **Frontend home data**, clear **Home description** and save. Clear its translations as well to remove the box in every language.
+
+The [G3W-ADMIN Portal](https://github.com/g3w-suite/g3w-admin-portal) uses this field for the text over the photo. Clearing it removes the text box without removing the photo or changing the navigation. If you see Lorem ipsum in the box, it is sample content from the initial setup.
+
+</details>
+
 ---
 
 ### Contributors
