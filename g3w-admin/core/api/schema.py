@@ -258,7 +258,6 @@ class G3WEndpointEnumerator(_SpectacularEndpointEnumerator):
         finally:
             for pattern, original in patched:
                 pattern.callback = original
-        endpoints = super()._get_api_endpoints(patterns=patterns, prefix=prefix)
 
         try:
             from editing.api.views import LAYERCOMMITVECTORVIEW_CLASSES

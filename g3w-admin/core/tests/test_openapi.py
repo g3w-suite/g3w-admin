@@ -44,6 +44,16 @@ class OpenAPISchemaTest(TestCase):
             for parameter in operation['parameters']
         ))
         self.assertIn('302', operation['responses'])
+        editing_path = resp.data['paths'][
+            '/vector/api/{mode_call_editing}/{project_type}/{project_id}/{layer_name}/'
+        ]
+        self.assertTrue(any(
+            parameter['name'] == 'mode_call_editing'
+            and parameter['in'] == 'path'
+            and parameter['schema'].get('enum') == ['editing', 'commit', 'unlock']
+            for operation in editing_path.values()
+            for parameter in operation.get('parameters', [])
+        ))
 
     def test_swagger_ui_endpoint_renders(self):
         client = APIClient()
