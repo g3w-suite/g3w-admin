@@ -244,10 +244,6 @@ class G3WEndpointEnumerator(_SpectacularEndpointEnumerator):
     def _get_api_endpoints(self, patterns=None, prefix=''):
         if patterns is None:
             patterns = self.patterns
-        for pattern in patterns:
-    def _get_api_endpoints(self, patterns=None, prefix=''):
-        if patterns is None:
-            patterns = self.patterns
 
         patched = []
         try:
