@@ -558,11 +558,16 @@ class PermaLinkView(G3WAPIView):
         })
         return Response(self.results.results)
 
-    @staticmethod
-    def redirect_url(request, code):
-        """
-        Permalink redirect
-        """
+
+class PermaLinkRedirectView(G3WAPIView):
+    @extend_schema(
+        summary='Redirect using a permalink code',
+        responses={
+            302: OpenApiResponse(description='Redirect to the permalink target'),
+            404: OpenApiResponse(description='Permalink not found'),
+        },
+    )
+    def get(self, request, code, **kwargs):
         try:
             obj = PermaLinkURL.objects.get(permalink_code=code)
             url = urlparse(obj.data['url'])

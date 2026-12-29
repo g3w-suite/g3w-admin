@@ -29,7 +29,9 @@ from .api.views import (
     InterfaceOws,
     CRSInfoAPIView,
     HTML2PDFAPIView,
-    ShortURLView, PermaLinkView
+    ShortURLView, 
+    PermaLinkView, 
+    PermaLinkRedirectView
 )
 
 
@@ -164,7 +166,7 @@ urlpatterns = [
     ),
     path(
         'api/embed/<str:code>/',
-        PermaLinkView.redirect_url,
+        PermaLinkRedirectView.as_view(),
         name='core-permalink-redirect'
     ),
 

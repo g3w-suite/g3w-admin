@@ -38,6 +38,12 @@ class OpenAPISchemaTest(TestCase):
         resp = client.get(url)
         self.assertEqual(resp.status_code, 200)
         self.assertIn('openapi', resp['Content-Type'].lower())
+        operation = resp.data['paths']['/api/embed/{code}/']['get']
+        self.assertTrue(any(
+            parameter['name'] == 'code' and parameter['in'] == 'path'
+            for parameter in operation['parameters']
+        ))
+        self.assertIn('302', operation['responses'])
 
     def test_swagger_ui_endpoint_renders(self):
         client = APIClient()
