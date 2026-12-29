@@ -71,12 +71,18 @@ class QdjangoWebServicesAPIview(G3WAPIView):
             if alias:
                 res['WMS']['alias'] = reverse('OWS:ows-alias', args=[alias])
 
-            # check if WFS layers is active
+            # check if WFS, WCS, WMTS, TMS layers is active
             wfs = False
+            wcs = False
+            wmts = False
             tms_layers = []
             for layer in layers:
                 if layer.wfscapabilities is not None:
                     wfs = True
+                if layer.wcscapabilities:
+                    wcs = True
+                if layer.wmtscapabilities is not None:
+                    wmts = True
 
                 # check for layer with TMS cache active and other service by signals
                 messages = reading_layer_model.send(layer)
@@ -97,6 +103,16 @@ class QdjangoWebServicesAPIview(G3WAPIView):
                         'access': res['WMS']['access']
                     }
 
+                })
+
+            if wmts:
+                res.update({
+                    'WMTS': res['WMS']
+                })
+
+            if wcs:
+                res.update({
+                    'WCS': res['WMS']
                 })
 
 
@@ -189,7 +205,8 @@ class QdjangoAsGeoTiffAPIview(G3WAPIView):
             out.SetGeoTransform(geotransform)
 
             srs = osr.SpatialReference()
-            srs.ImportFromEPSG(project.group.srid.srid)
+            if srs.SetFromUserInput(project.group.srid.authid) != 0:
+                raise ValueError(f"Unable to resolve CRS '{project.group.srid.authid}'")
             out.SetProjection(srs.ExportToWkt())
 
             for n in range(1, src.RasterCount + 1):

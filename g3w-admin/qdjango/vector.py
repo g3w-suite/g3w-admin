@@ -86,7 +86,7 @@ class QGISLayerVectorViewMixin(object):
         """
         # check if data to reproject
         if self.metadata_layer.geometry_type != QGIS_LAYER_TYPE_NO_GEOM:
-            self.reproject = not self.layer.project.group.srid.auth_srid == self.layer.srid
+            self.reproject = self.layer.project.group.srid.srid != self.layer.srid
         else:
             self.reproject = False
 
@@ -228,15 +228,6 @@ class QGISLayerVectorViewMixin(object):
 @extend_schema(
     tags=['core'],
     parameters=[
-        OpenApiParameter(
-            name='mode_call',
-            location=OpenApiParameter.PATH,
-            description='Output mode: data (GeoJSON), config, shp, xls, gpx, csv, gpkg, filter_token, etc.',
-            enum=[
-                'data', 'config', 'shp', 'xls', 'gpx', 'csv', 'gpkg',
-                'filter_token', 'featurecount', 'editorformstructure',
-            ],
-        ),
         OpenApiParameter('project_type', location=OpenApiParameter.PATH, enum=['qdjango']),
         OpenApiParameter('project_id', location=OpenApiParameter.PATH, type=int),
         OpenApiParameter('layer_name', location=OpenApiParameter.PATH),

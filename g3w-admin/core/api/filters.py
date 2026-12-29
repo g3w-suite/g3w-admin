@@ -204,10 +204,10 @@ class IntersectsBBoxFilter(BaseFilterBackend):
                     'IntersectsBBoxFilter within operator not yet implemented')
 
             if hasattr(view, 'reproject') and view.reproject:
-                from_srid = view.layer.project.group.srid.auth_srid
+                from_crs = QgsCoordinateReferenceSystem(view.layer.project.group.srid.authid)
                 to_srid = view.layer.srid
-                ct = QgsCoordinateTransform(QgsCoordinateReferenceSystem(
-                    from_srid), QgsCoordinateReferenceSystem(to_srid), QgsCoordinateTransformContext())
+                ct = QgsCoordinateTransform(
+                    from_crs, QgsCoordinateReferenceSystem(f'POSTGIS:{to_srid}'), QgsCoordinateTransformContext())
                 bbox_filter = ct.transform(bbox_filter)
 
             qgis_feature_request.setFilterRect(bbox_filter)
@@ -426,8 +426,11 @@ class QgsExpressionFilterBackend(BaseFilterBackend):
             """
 
             fields = layer.qgis_layer.fields()
+            # NOTE: the `encoding` parameter of QgsJsonUtils.stringToFeatureList
+            # was removed in QGIS 4.2. Calling with 2 args is compatible with
+            # both QGIS 3.44 (encoding defaults to None) and QGIS 4.2.
             form_feature = QgsJsonUtils.stringToFeatureList(
-                json.dumps(form_data), fields, None)[0]
+                json.dumps(form_data), fields)[0]
             for k, v in form_data['properties'].items():
                 form_feature.setAttribute(k, v)
 
@@ -532,10 +535,10 @@ class WKTPolyFilter(BaseFilterBackend):
             if hasattr(view, 'reproject') and view.reproject:
 
                 geom = QgsGeometry.fromWkt(wkt)
-                from_srid = view.layer.project.group.srid.auth_srid
+                from_crs = QgsCoordinateReferenceSystem(view.layer.project.group.srid.authid)
                 to_srid = view.layer.srid
-                ct = QgsCoordinateTransform(QgsCoordinateReferenceSystem(
-                    from_srid), QgsCoordinateReferenceSystem(to_srid), QgsCoordinateTransformContext())
+                ct = QgsCoordinateTransform(
+                    from_crs, QgsCoordinateReferenceSystem(f'POSTGIS:{to_srid}'), QgsCoordinateTransformContext())
                 geom.transform(ct)
 
                 # Restore to WKT

@@ -39,8 +39,13 @@ class G3WSpatialRefSys(models.Model):
     srid = models.IntegerField(_('SRID'), primary_key=True)
     auth_name = models.CharField(_('SRS name'), max_length=256)
     auth_srid = models.IntegerField(_('SRS ID'))
+    auth_id = models.CharField(_('Authority ID'), max_length=256, null=True, blank=True, unique=True)
     srtext = models.CharField(_('WKT SRS'), max_length=2048)
     proj4text = models.CharField(_('PROJ coordinate definition'), max_length=2048)
+
+    @property
+    def authid(self):
+        return self.auth_id or f'{self.auth_name}:{self.auth_srid}'
 
     def __str__(self):
         '''
@@ -50,7 +55,7 @@ class G3WSpatialRefSys(models.Model):
             return "{} - [{}] - {}".format(str(self.srid), sref.GetLinearUnitsName(), sref.GetAttrValue())
         except Exception as e:
         '''
-        return "{} {}".format(self.auth_name, str(self.srid))
+        return self.authid
 
 
 class BaseLayer(OrderedModel):
@@ -234,11 +239,10 @@ class Group(TimeStampedModel, OrderedModel):
         Give guardian permissions to Editor every level
         """
 
-        permissions = ['view_group', 'add_project_to_group'] # valid for editor2
+        permissions = ['view_group', 'add_project_to_group']
         user_groups = getUserGroups(user)
-        if G3W_EDITOR1 in user_groups:
+        if G3W_EDITOR1 in user_groups or G3W_EDITOR2 in user_groups:
             permissions += [
-                'add_project_to_group',
                 'change_group',
                 'delete_group'
             ]

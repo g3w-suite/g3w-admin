@@ -245,11 +245,23 @@ class G3WEndpointEnumerator(_SpectacularEndpointEnumerator):
         if patterns is None:
             patterns = self.patterns
         for pattern in patterns:
-            if isinstance(pattern, URLPattern):
-                substitute = _resolve_dispatcher_substitute(pattern.callback)
-                if substitute is not None:
-                    pattern.callback = substitute
+    def _get_api_endpoints(self, patterns=None, prefix=''):
+        if patterns is None:
+            patterns = self.patterns
 
+        patched = []
+        try:
+            for pattern in patterns:
+                if isinstance(pattern, URLPattern):
+                    substitute = _resolve_dispatcher_substitute(pattern.callback)
+                    if substitute is not None:
+                        patched.append((pattern, pattern.callback))
+                        pattern.callback = substitute
+
+            endpoints = super()._get_api_endpoints(patterns=patterns, prefix=prefix)
+        finally:
+            for pattern, original in patched:
+                pattern.callback = original
         endpoints = super()._get_api_endpoints(patterns=patterns, prefix=prefix)
 
         try:

@@ -13,7 +13,14 @@ __copyright__ = 'Copyright 2020, Gis3w'
 
 
 import json
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from tempfile import TemporaryDirectory
+from threading import Thread
+from unittest import skipUnless
+from urllib.parse import parse_qs, urlsplit
+from unittest.mock import Mock
 
+from django.apps import apps
 from django.conf import settings
 from django.http import SimpleCookie
 from django.core.exceptions import ObjectDoesNotExist
@@ -40,6 +47,7 @@ from qdjango.models import SessionTokenFilter, SessionTokenFilterLayer, FilterLa
 from usersmanage.models import Group as UserGroup
 from core.tests.base import CoreTestBase
 from core.utils.qgisapi import get_qgs_project, get_qgis_layer
+from core.utils.geo import get_crs_bbox, get_crs_epsg, get_crs_proj4, get_crs_srid
 
 from .base import (
     QdjangoTestBase,
@@ -56,7 +64,7 @@ from .base import (
     QGS328_RELATION_REFERENCE,
     QGS340_THEME_FILE
 )
-from qgis.core import QgsFeatureRequest, QgsRasterLayer, QgsVectorLayer
+from qgis.core import QgsCoordinateReferenceSystem, QgsFeatureRequest, QgsProject, QgsRasterLayer, QgsVectorLayer
 from qgis.PyQt.QtCore import QTemporaryDir
 from qgis.server import QgsServerProjectUtils
 import time
@@ -326,6 +334,74 @@ class TestExpressionRules(BaseConstraintsApiTests, QdjangoTestBase):
 class TestQdjangoProjectsAPI(QdjangoTestBase):
     """ Test qdjango project API """
 
+    def test_project_srid_covers_projection_types(self):
+        esri_ref = G3WSpatialRefSys.objects.filter(auth_id='ESRI:104016').first()
+        if esri_ref is None:
+            esri_ref = G3WSpatialRefSys.objects.create(
+                srid=520002044,
+                auth_name='ESRI',
+                auth_srid=104016,
+                auth_id='ESRI:104016',
+                srtext='',
+                proj4text=''
+            )
+
+        cases = (
+            ('EPSG:4326', 4326),
+            ('EPSG:32633', 32633),
+            ('ESRI:104016', esri_ref.srid),
+        )
+        with TemporaryDirectory() as project_dir:
+            for authid, expected_srid in cases:
+                with self.subTest(authid=authid):
+                    crs = QgsCoordinateReferenceSystem(authid)
+                    self.assertTrue(crs.isValid())
+                    qgs_project = QgsProject()
+                    qgs_project.setCrs(crs)
+                    project_path = os.path.join(
+                        project_dir, authid.replace(':', '_') + '.qgs'
+                    )
+                    self.assertTrue(qgs_project.write(project_path))
+
+                    loaded_project = QgsProject()
+                    self.assertTrue(loaded_project.read(project_path))
+                    project = Mock()
+                    project.qgs_project = loaded_project
+
+                    self.assertEqual(
+                        QgisProject._getDataSrid(project),
+                        crs.postgisSrid() or expected_srid
+                    )
+
+    def test_project_srid_falls_back_to_registered_crs_authid(self):
+        spatial_ref, _ = G3WSpatialRefSys.objects.get_or_create(
+            srid=520002044,
+            defaults={
+                'auth_name': 'ESRI',
+                'auth_srid': 104016,
+                'auth_id': None,
+                'srtext': '',
+                'proj4text': ''
+            }
+        )
+        spatial_ref.auth_name = 'ESRI'
+        spatial_ref.auth_srid = 104016
+        spatial_ref.auth_id = None
+        spatial_ref.save(update_fields=['auth_name', 'auth_srid', 'auth_id'])
+        crs = Mock()
+        crs.postgisSrid.return_value = 0
+        crs.authid.return_value = 'ESRI:104016'
+
+        self.assertEqual(get_crs_srid(crs), spatial_ref.srid)
+
+    def test_project_srid_falls_back_to_project_xml(self):
+        project = Mock()
+        project.qgs_project.crs.return_value.postgisSrid.return_value = 0
+        project.qgs_project.crs.return_value.authid.return_value = ''
+        project.qgisProjectTree.xpath.return_value = '520002044'
+
+        self.assertEqual(QgisProject._getDataSrid(project), 520002044)
+
 
     def setUp(self):
 
@@ -533,6 +609,16 @@ class TestQdjangoProjectsAPI(QdjangoTestBase):
         self.assertTrue('NAME' in metas)
         self.assertFalse('CAPITAL' in metas)
 
+    def test_layer_crs_proj4_includes_crs_type(self):
+        response = self._testApiCall(
+            'group-project-map-config', [self.project322.instance.group.slug, 'qdjango', self.project322.instance.pk])
+        layers = json.loads(response.content)['layers']
+        layer_crss = [layer['crs'] for layer in layers if isinstance(layer.get('crs'), dict)]
+
+        self.assertTrue(layer_crss)
+        for crs in layer_crss:
+            self.assertIn('+type=crs', crs['proj4'])
+
     def test_bookmarks_project(self):
         """
         Test project bookmarks into /api/config API REST
@@ -543,6 +629,16 @@ class TestQdjangoProjectsAPI(QdjangoTestBase):
 
         resp = json.loads(response.content)
 
+        bookmark_crs = QgsCoordinateReferenceSystem('EPSG:3003')
+        expected_crs = {
+            "authid": bookmark_crs.authid(),
+            "epsg": get_crs_epsg(bookmark_crs),
+            "proj4": get_crs_proj4(bookmark_crs),
+            "geographic": bookmark_crs.isGeographic(),
+            "axisinverted": bookmark_crs.hasAxisInverted(),
+            "extent": get_crs_bbox(bookmark_crs)
+        }
+
         self.assertEqual(resp['bookmarks'], [
    {
       "name":"Gbook1",
@@ -551,9 +647,7 @@ class TestQdjangoProjectsAPI(QdjangoTestBase):
          {
             "id":"{dfe1c3a0-1ed8-4042-943c-0f820f10429a}",
             "name":"Book1",
-            "crs":{
-               "epsg":3003
-            },
+            "crs": expected_crs,
             "extent":[
                1727644.7707,
                4856430.948,
@@ -564,9 +658,7 @@ class TestQdjangoProjectsAPI(QdjangoTestBase):
          {
             "id":"{49513492-609b-41e1-87c5-e99b13d359a5}",
             "name":"Book3",
-            "crs":{
-               "epsg":3003
-            },
+            "crs": expected_crs,
             "extent":[
                1718435.4312,
                4847184.3237,
@@ -583,9 +675,7 @@ class TestQdjangoProjectsAPI(QdjangoTestBase):
          {
             "id":"{46764496-faa9-4d9f-bfef-594c097ab6f6}",
             "name":"Book4",
-            "crs":{
-               "epsg":3003
-            },
+            "crs": expected_crs,
             "extent":[
                1718435.4312,
                4847184.3237,
@@ -598,9 +688,7 @@ class TestQdjangoProjectsAPI(QdjangoTestBase):
    {
       "id":"{4f63af2b-cbb0-4673-a319-f05f9939b89e}",
       "name":"Book2",
-      "crs":{
-         "epsg":3003
-      },
+      "crs": expected_crs,
       "extent":[
          1727178.711,
          4859059.5247,
@@ -2179,6 +2267,49 @@ class QgisTemporalVectorProject(QdjangoTestBase):
     def setUpClass(cls):
         super().setUpClass()
         cls.client = APIClient()
+
+        class WMSHandler(BaseHTTPRequestHandler):
+            def do_GET(self):
+                params = {key.lower(): value for key, value in parse_qs(urlsplit(self.path).query).items()}
+                if params.get('service', [''])[0].lower() != 'wms' or \
+                        params.get('request', [''])[0].lower() != 'getcapabilities':
+                    self.send_error(400)
+                    return
+                capabilities = b"""<?xml version="1.0" encoding="UTF-8"?>
+<WMS_Capabilities version="1.3.0" xmlns="http://www.opengis.net/wms">
+ <Service><Name>WMS</Name><Title>Test WMS</Title></Service>
+ <Capability>
+  <Request><GetMap><Format>image/png</Format></GetMap></Request>
+  <Layer><Title>Test WMS</Title><CRS>EPSG:4326</CRS>
+   <Layer><Name>rainfall_chirps_monthly</Name><Title>Rainfall</Title>
+    <EX_GeographicBoundingBox><westBoundLongitude>-180</westBoundLongitude>
+     <eastBoundLongitude>180</eastBoundLongitude><southBoundLatitude>-90</southBoundLatitude>
+     <northBoundLatitude>90</northBoundLatitude></EX_GeographicBoundingBox>
+    <Dimension name="time" units="ISO8601">1981-01-01/2022-03-01/P1M</Dimension>
+   </Layer>
+  </Layer>
+ </Capability>
+</WMS_Capabilities>"""
+                self.send_response(200)
+                self.send_header('Content-Type', 'text/xml')
+                self.send_header('Content-Length', str(len(capabilities)))
+                self.end_headers()
+                self.wfile.write(capabilities)
+
+            def log_message(self, format, *args):
+                pass
+
+        server = ThreadingHTTPServer(('127.0.0.1', 0), WMSHandler)
+        thread = Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+
+        def stop_server():
+            server.shutdown()
+            server.server_close()
+            thread.join()
+
+        cls.addClassCleanup(stop_server)
+        cls.wms_url = f'http://127.0.0.1:{server.server_port}/'
         
     def setUp(self):
 
@@ -2198,9 +2329,14 @@ class QgisTemporalVectorProject(QdjangoTestBase):
         qgis_project_file.close()
 
         # Test WMST
-        qgis_project_file = File(
-            open('{}{}{}'.format(CURRENT_PATH, TEST_BASE_PATH, QGS_FILE_WMST), 'r',
-                 encoding='utf-8'))
+        temp_dir = TemporaryDirectory()
+        self.addCleanup(temp_dir.cleanup)
+        wmst_path = os.path.join(temp_dir.name, QGS_FILE_WMST)
+        with open('{}{}{}'.format(CURRENT_PATH, TEST_BASE_PATH, QGS_FILE_WMST), encoding='utf-8') as source:
+            wmst_project = source.read().replace('https://ows.digitalearth.africa/', self.wms_url)
+        with open(wmst_path, 'w', encoding='utf-8') as target:
+            target.write(wmst_project)
+        qgis_project_file = File(open(wmst_path, 'r', encoding='utf-8'))
         qgis_project_file.name = qgis_project_file.name.split('/')[-1]
         self.project_wmst = QgisProject(qgis_project_file)
         self.project_wmst.group = self.project_group
@@ -2236,11 +2372,14 @@ class QgisTemporalVectorProject(QdjangoTestBase):
         """ Test properties into qgsproject object and models """
 
         # Active
+        project = get_qgs_project(self.project_wmst.instance.qgis_file.path)
+        self.assertTrue(project.mapLayer(self.project_wmst.layers[0].layerId).isValid())
         self.assertEqual(self.project_wmst.layers[0].temporalproperties,
                          '{"mode": "RasterTemporalRangeFromDataProvider", "range": ["1981-01-01T00:00:00", "2022-03-01T00:00:00"], "step": 1.0, "units": "xxx"}')
         self.assertEqual(self.project_wmst.instance.layer_set.all()[0].temporal_properties,
                          '{"mode": "RasterTemporalRangeFromDataProvider", "range": ["1981-01-01T00:00:00", "2022-03-01T00:00:00"], "step": 1.0, "units": "xxx"}')
 
+    @skipUnless(apps.is_installed('qtimeseries'), 'qtimeseries plugin is not installed')
     def test_client_map_config(self):
         """ Test for client config API """
 

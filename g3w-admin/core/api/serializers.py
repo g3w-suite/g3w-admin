@@ -10,11 +10,21 @@ from rest_framework.fields import empty
 from core.models import Group, BaseLayer
 from core.signals import initconfig_plugin_start
 from core.mixins.api.serializers import G3WRequestSerializer
-from core.utils.geo import get_crs_bbox
+from core.utils.geo import get_crs_bbox, get_crs_epsg, get_crs_proj4
 
 from qgis.core import QgsCoordinateReferenceSystem, QgsCoordinateTransform, QgsCoordinateTransformContext
 from copy import copy
 import json
+
+
+def _merge_dicts(current, updates):
+    merged = copy(current)
+    for key, value in updates.items():
+        if isinstance(merged.get(key), dict) and isinstance(value, dict):
+            merged[key] = _merge_dicts(merged[key], value)
+        else:
+            merged[key] = value
+    return merged
 
 
 def update_serializer_data(serializer_data, data):
@@ -49,6 +59,33 @@ class BaseLayerSerializer(serializers.ModelSerializer):
     def to_representation(self, instance):
         ret = super(BaseLayerSerializer, self).to_representation(instance)
         ret.update(eval(instance.property))
+        crs_data = ret.get('crs')
+        if isinstance(crs_data, dict):
+            authid = crs_data.get('authid')
+            if not authid and crs_data.get('epsg') is not None:
+                authid = f"EPSG:{crs_data['epsg']}"
+            if (
+                ret.get('servertype') == 'TMS'
+                and isinstance(ret.get('url'), str)
+                and ret['url'].startswith('/caching/api/')
+                and authid
+                and authid not in {'EPSG:3857', 'EPSG:900913', 'EPSG:4326', 'EPSG:4269'}
+            ):
+                ret['cache_grid_extent'] = [0, 0, 8388608, 8388608]
+            if authid:
+                crs = QgsCoordinateReferenceSystem(authid)
+                if not crs.isValid():
+                    crs = QgsCoordinateReferenceSystem()
+                    crs.createFromOgcWmsCrs(authid)
+                if crs.isValid():
+                    crs_data.update({
+                        'authid': crs.authid(),
+                        'epsg': get_crs_epsg(crs),
+                        'proj4': get_crs_proj4(crs),
+                        'geographic': crs.isGeographic(),
+                        'axisinverted': crs.hasAxisInverted(),
+                        'extent': get_crs_bbox(crs)
+                    })
         return ret
 
     class Meta:
@@ -95,22 +132,15 @@ class GroupSerializer(G3WRequestSerializer, serializers.ModelSerializer):
             pass
 
         # add crs:
-        crs = QgsCoordinateReferenceSystem(f'EPSG:{self.instance.srid.srid}')
-
-        # Patch for Proj4 > 4.9.3 version
-        if self.instance.srid.srid in settings.G3W_PROJ4_EPSG.keys():
-            proj4 = settings.G3W_PROJ4_EPSG[self.instance.srid.srid]['proj4']
-            extent = settings.G3W_PROJ4_EPSG[self.instance.srid.srid]['extent']
-
-        else:
-            proj4 = crs.toProj4()
-            if crs.postgisSrid() in (4326, 3857):
-                extent = get_crs_bbox(crs)
-            else:
-                extent = [0,0,8388608,8388608]
+        crs = QgsCoordinateReferenceSystem(self.instance.srid.authid)
+        if not crs.isValid():
+            crs = QgsCoordinateReferenceSystem(f'POSTGIS:{self.instance.srid.srid}')
+        proj4 = get_crs_proj4(crs)
+        extent = get_crs_bbox(crs)
 
         ret['crs'] = {
-            'epsg': crs.postgisSrid(),
+            'authid': crs.authid(),
+            'epsg': get_crs_epsg(crs),
             'proj4': proj4,
             'geographic': crs.isGeographic(),
             'axisinverted': crs.hasAxisInverted(),
@@ -213,11 +243,14 @@ class GroupSerializer(G3WRequestSerializer, serializers.ModelSerializer):
         #     }
         # }
 
+        def update_plugins(plugin_data):
+            ret['plugins'] = _merge_dicts(ret['plugins'], plugin_data)
+
+
         plugins = initconfig_plugin_start.send(sender=self, project=self.projectId, projectType=self.projectType)
         for data_plugin in plugins:
             if data_plugin[1] and isinstance(data_plugin[1], dict):
-                ret['plugins'] = copy(ret['plugins'])
-                ret['plugins'].update(data_plugin[1])
+                update_plugins(data_plugin[1])
             elif data_plugin[1] and isinstance(data_plugin[1], list):
                 for dp in data_plugin[1]:
                     if dp['mode'] == 'delete':
@@ -228,8 +261,7 @@ class GroupSerializer(G3WRequestSerializer, serializers.ModelSerializer):
                             except:
                                 pass
                     elif dp['mode'] == 'update':
-                        ret['plugins'] = copy(ret['plugins'])
-                        ret['plugins'].update(dp['data'])
+                        update_plugins(dp['data'])
 
 
         # powerd_by
@@ -282,12 +314,14 @@ class GroupSerializer(G3WRequestSerializer, serializers.ModelSerializer):
                             })
                     if "qes" in settings.INSTALLED_APPS and mapcontrol.name == 'geocoding':
 
-                        qes = {}
-                        
-                        # Check for settings
-                        if hasattr(settings, 'QES_RESULTS_OPTIONS'):
-                            qes.update(settings.QES_RESULTS_OPTIONS)
-                            
+                        # Read the {'toshow': {...}} payload either from
+                        # the es_conf plugin (DB-backed, per project) or
+                        # from settings.QES_RESULTS_OPTIONS. The hook
+                        # keeps the pre-plugin behaviour when es_conf is
+                        # absent.
+                        from qes.utils.config import get_all_results_options
+                        qes = get_all_results_options(self.project)
+
                         options['providers'].update({
                             'qes': qes
                         })

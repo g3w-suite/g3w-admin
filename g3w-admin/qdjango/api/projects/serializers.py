@@ -17,6 +17,7 @@ from qdjango.models import (
 )
 from qdjango.utils.data import QGIS_LAYER_TYPE_NO_GEOM
 from qdjango.utils.models import get_capabilities4layer, get_view_layer_ids
+from qdjango.utils.qgis import wmts_extents
 from qdjango.signals import load_qdjango_widget_layer
 from guardian.utils import get_anonymous_user
 from qdjango.apps import get_qgs_project
@@ -37,9 +38,10 @@ from core.utils.qgisapi import (
     get_qgis_layer,
     count_qgis_features,
     get_qgis_featurecount,
+    qvariant_type_name,
 )
 from core.utils.general import clean_for_json
-from core.utils.geo import get_crs_bbox
+from core.utils.geo import get_crs_bbox, get_crs_epsg, get_crs_proj4
 
 from qgis.core import (
     QgsJsonUtils,
@@ -103,7 +105,7 @@ class ProjectSerializer(G3WRequestSerializer, serializers.ModelSerializer):
         else:
 
 
-            map_extent = get_crs_bbox(instance.group.srid.auth_srid)
+            map_extent = get_crs_bbox(instance.group.srid.authid)
 
         # if use_map_extent_as_init_extent is not flaged set init_map_extent as map_extent
         if not instance.use_map_extent_as_init_extent:
@@ -324,7 +326,12 @@ class ProjectSerializer(G3WRequestSerializer, serializers.ModelSerializer):
                 "id": bmark.id(),
                 "name": bmark.name(),
                 "crs": {
-                    "epsg": bbox.crs().postgisSrid()
+                    "authid": bbox.crs().authid(),
+                    "epsg": get_crs_epsg(bbox.crs()),
+                    "proj4": get_crs_proj4(bbox.crs()),
+                    "geographic": bbox.crs().isGeographic(),
+                    "axisinverted": bbox.crs().hasAxisInverted(),
+                    "extent": get_crs_bbox(bbox.crs())
                 },
                 "extent": [
                     bbox.xMinimum(),
@@ -766,7 +773,7 @@ class LayerSerializer(G3WRequestSerializer, serializers.ModelSerializer):
 
     def get_ows(self, instance):
         """
-        Get wfscapabilities to add wos services for layer
+        Get wfscapabilities, wmtscapabilities to add ows services for layer
         :param instance: Qdjango Layer model instance
         :return: array
         """
@@ -774,8 +781,35 @@ class LayerSerializer(G3WRequestSerializer, serializers.ModelSerializer):
         ret = ['WMS']
         if instance.wfscapabilities:
             ret.append('WFS')
+        if instance.wcscapabilities:
+            ret.append('WCS')
+        if instance.wmtscapabilities and instance.wmts_format:
+                ret.append('WMTS')
 
-        # TODO: add WCS if is set
+        return ret
+
+    def get_wmtscapabilities(self, instance):
+        wc = instance.wmtscapabilities
+
+        ret = {}
+        wmts_grids = self.instance.project.wmts_grids
+        if not wmts_grids or not instance.wmtscapabilities or not instance.wmts_format:
+            return ret
+
+        # only the admin-selected format, and only if still advertised as available
+        if not instance.wmtscapabilities.get(instance.wmts_format):
+            return ret
+
+        #Add grids
+        ret['grids'] = []       
+        for grid in wmts_grids:
+            # add the grid extent
+            cache_extent, grid_extent = wmts_extents(instance)
+            grid['extent'] = grid_extent
+            ret['grids'].append(grid)
+
+        # Add formats        
+        ret['formats'] = [f'image/{instance.wmts_format}']
 
         return ret
 
@@ -809,7 +843,7 @@ class LayerSerializer(G3WRequestSerializer, serializers.ModelSerializer):
                     attribute['comment'] = f.comment()
                     attribute['length'] = f.length()
                     attribute['precision'] = f.precision()
-                    attribute['type'] = QVariant.typeToName(f.type())
+                    attribute['type'] = qvariant_type_name(f.type())
                     attribute['alias'] = f.alias()
 
                     metadata['attributes'].append(attribute)
@@ -838,6 +872,14 @@ class LayerSerializer(G3WRequestSerializer, serializers.ModelSerializer):
         # add abstract
         if qgs_maplayer.abstract() != '':
             metadata['abstract'] = qgs_maplayer.abstract()
+
+        keywords = qgs_maplayer.keywordList()
+        keywords = (
+            [value.strip() for value in keywords.split(',') if value.strip()]
+            if isinstance(keywords, str) else list(keywords)
+        )
+        if keywords:
+            metadata['keywords'] = keywords
 
         return metadata
 
@@ -945,22 +987,15 @@ class LayerSerializer(G3WRequestSerializer, serializers.ModelSerializer):
         # replace crs property if is not none with dict structure
 
         if ret['crs']:
-            crs = QgsCoordinateReferenceSystem(f'EPSG:{ret["crs"]}')
-
-            # Patch for Proj4 > 4.9.3 version
-            if ret["crs"] in settings.G3W_PROJ4_EPSG.keys():
-                proj4 = settings.G3W_PROJ4_EPSG[ret["crs"]]['proj4']
-                extent = settings.G3W_PROJ4_EPSG[ret["crs"]]['extent']
-
-            else:
-                proj4 = crs.toProj4()
-                if crs.postgisSrid() in (4326, 3857):
-                    extent = get_crs_bbox(crs)
-                else:
-                    extent = [0, 0, 8388608, 8388608]
+            crs = qgs_maplayer.crs()
+            if not crs.isValid():
+                crs = QgsCoordinateReferenceSystem(f'POSTGIS:{ret["crs"]}')
+            proj4 = get_crs_proj4(crs)
+            extent = get_crs_bbox(crs)
 
             ret['crs'] = {
-                'epsg': crs.postgisSrid(),
+                'authid': crs.authid(),
+                'epsg': get_crs_epsg(crs),
                 'proj4': proj4,
                 'geographic': crs.isGeographic(),
                 'axisinverted': crs.hasAxisInverted(),
@@ -976,6 +1011,10 @@ class LayerSerializer(G3WRequestSerializer, serializers.ModelSerializer):
 
         # add ows
         ret['ows'] = self.get_ows(instance)
+
+        # Add wmts capabilities
+        ret['wmtscapabilities'] = self.get_wmtscapabilities(instance)
+        
 
         # Add `featurecount` property if `showfeaturecount` property is present inside layertreenode:
         if 'showfeaturecount' in self.layertreenode and self.layertreenode['showfeaturecount']:
