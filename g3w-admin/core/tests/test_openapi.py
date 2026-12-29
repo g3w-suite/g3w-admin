@@ -6,11 +6,27 @@ __copyright__ = 'Copyright 2015 - 2026, Gis3w'
 __license__ = 'MPL 2.0'
 
 from io import StringIO
+from types import SimpleNamespace
 
 from django.core.management import call_command
-from django.test import TestCase
+from django.template.loader import render_to_string
+from django.test import SimpleTestCase, TestCase
 from django.urls import reverse
 from rest_framework.test import APIClient
+
+
+class OpenAPIMenuTest(SimpleTestCase):
+    def test_swagger_link_is_shown_only_to_staff(self):
+        context = {'SETTINGS': {'G3WADMIN_LOCAL_MORE_APPS': []}}
+        url = reverse('swagger-ui')
+        context['user'] = SimpleNamespace(is_staff=True)
+        html = render_to_string('include/sidebar_right.html', context)
+        self.assertIn(f'href="{url}"', html)
+        self.assertLess(html.index('systeminfo'), html.index(f'href="{url}"'))
+
+        context['user'] = SimpleNamespace(is_staff=False)
+        html = render_to_string('include/sidebar_right.html', context)
+        self.assertNotIn(f'href="{url}"', html)
 
 
 class OpenAPISchemaTest(TestCase):

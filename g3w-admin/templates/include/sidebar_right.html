@@ -18,6 +18,15 @@
           </div>
         </a>
       </li>
+      <li>
+        <a href="{% url 'swagger-ui' %}">
+          <i class="menu-icon fa fa-code bg-blue"></i>
+          <div class="menu-info">
+            <h4 class="control-sidebar-subheading">REST API Documentation</h4>
+            <p>{% trans 'Explore the REST API endpoints and documentation (OpenAPI/Swagger UI)' %}...</p>
+          </div>
+        </a>
+      </li>
     </ul>
     {% endif %}
     <h3 class="control-sidebar-heading">{% trans 'Configurations' %}</h3>
