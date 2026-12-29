@@ -283,7 +283,7 @@ class GeocodingControl extends ol.control.Control {
       Object.keys(PROVIDERS).filter(p => 'nominatim' != p).length > 0
         ? GUI.getMapExtent()
         : (GUI.getProject().state.initextent || GUI.getProject().state.extent),
-      GUI.getProject().state.crs.epsg,
+      GUI.getProjection(),
       'EPSG:4326'
     );
 

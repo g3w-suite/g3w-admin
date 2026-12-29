@@ -16,7 +16,7 @@ Software releases follow theese main branches as described in the compatibility 
 | Branch     | Python | Django         | QGIS          | [client]     | First release | Status         |
 |------------|--------|----------------|---------------|--------------|---------------|----------------|
 | [dev]      | 3.14   | 5.2            | 4.2           | dev          | Unreleased    | ⚠️️ Unstable    |
-| [v.4.0.x]  | 3.14   | 5.2            | 4.2           | dev          | Oct 2026      | 🪲️ Bug fixing  |
+| [v.4.0.x]  | 3.14   | 5.2            | 4.2           | 4.2.0        | Dec 2026      | 🪲️ Bug fixing  |
 | [v.3.11.x] | 3.12   | 4.2            | 3.44          | 4.1.2        | Jun 2026      | 🪲️ Bug fixing  |
 | [v.3.10.x] | 3.12   | 4.2            | 3.40          | 4.0.11       | Jun 2026      | 🚨 End of Life |
 | [v.3.9.x]  | 3.12   | 4.2            | 3.34          | 3.11.0       | Jan 2025      | 🚨 End of Life |
@@ -34,6 +34,7 @@ Software releases follow theese main branches as described in the compatibility 
 
 
 [dev]: https://github.com/g3w-suite/g3w-admin/tree/dev
+[v.4.0.x]: https://github.com/g3w-suite/g3w-admin/tree/v.4.0.x
 [v.3.11.x]: https://github.com/g3w-suite/g3w-admin/tree/v.3.11.x
 [v.3.10.x]: https://github.com/g3w-suite/g3w-admin/tree/v.3.10.x
 [v.3.9.x]: https://github.com/g3w-suite/g3w-admin/tree/v.3.9.x
@@ -168,12 +169,9 @@ The following packages are released as core applications:
 
 - [caching](./g3w-admin/caching)
 - [editing](./g3w-admin/editing)
-- [filemanager](./g3w-admin/filemanager)
 - [openrouteservice](./g3w-admin/openrouteservice)
 - [OWS](./g3w-admin/OWS)
 - [qdjango](./g3w-admin/qdjango)
-- [qplotly](./g3w-admin/qplotly)
-- [qtimeseries](./g3w-admin/qtimeseries)
 - [usersmanage](./g3w-admin/usersmanage)
 
 Any additional package must be placed into the [`/g3w-admin/g3w-admin`](./g3w-admin) folder.
