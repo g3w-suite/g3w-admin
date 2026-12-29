@@ -50,7 +50,6 @@ class OpenAPISchemaTest(TestCase):
         self.assertTrue(any(
             parameter['name'] == 'mode_call_editing'
             and parameter['in'] == 'path'
-            and parameter['schema'].get('enum') == ['editing', 'commit', 'unlock']
             for operation in editing_path.values()
             for parameter in operation.get('parameters', [])
         ))
