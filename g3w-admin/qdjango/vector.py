@@ -228,15 +228,6 @@ class QGISLayerVectorViewMixin(object):
 @extend_schema(
     tags=['core'],
     parameters=[
-        OpenApiParameter(
-            name='mode_call',
-            location=OpenApiParameter.PATH,
-            description='Output mode: data (GeoJSON), config, shp, xls, gpx, csv, gpkg, filter_token, etc.',
-            enum=[
-                'data', 'config', 'shp', 'xls', 'gpx', 'csv', 'gpkg',
-                'filter_token', 'featurecount', 'editorformstructure',
-            ],
-        ),
         OpenApiParameter('project_type', location=OpenApiParameter.PATH, enum=['qdjango']),
         OpenApiParameter('project_id', location=OpenApiParameter.PATH, type=int),
         OpenApiParameter('layer_name', location=OpenApiParameter.PATH),
