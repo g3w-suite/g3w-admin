@@ -1,5 +1,1 @@
-#tilestache
-git+https://github.com/gis3w/TileStache.git
-python3-memcached
-python-memcached-stats
-
+# Kept as a no-op for CI/CD compatibility
